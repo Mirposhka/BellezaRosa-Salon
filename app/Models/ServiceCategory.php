@@ -9,7 +9,8 @@ class ServiceCategory extends Model
     protected $fillable = [
         'name',
         'description',
-        'specialty', // Add this field: 'hair', 'nail', 'both'
+        'specialty',
+        'display_order',
         'is_active'
     ];
 
@@ -19,13 +20,20 @@ class ServiceCategory extends Model
 
     public function services()
     {
-        return $this->hasMany(Service::class);
+        return $this->hasMany(Service::class, 'category_id');
     }
-    
+
     // Scope for filtering by specialty
     public function scopeBySpecialty($query, $specialty)
     {
-        return $query->where('specialty', $specialty)
-                    ->orWhere('specialty', 'both');
+        $allowed = match ($specialty) {
+            'all' => ['hair', 'nail', 'spa', 'all'],
+            'hair_nail' => ['hair', 'nail', 'all'],
+            'hair_spa' => ['hair', 'spa', 'all'],
+            'nail_spa' => ['nail', 'spa', 'all'],
+            default => [$specialty, 'all'],
+        };
+
+        return $query->whereIn('specialty', $allowed);
     }
 }

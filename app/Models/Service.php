@@ -33,9 +33,13 @@ class Service extends Model
     {
         return $this->hasMany(Appointment::class);
     }
-    public function matchesSpecialty($specialty)
-{
-    return $this->category->specialty === $specialty || 
-           $this->category->specialty === 'both';
-}
+    public function matchesSpecialty($specialty): bool
+    {
+        $catSpecialty = $this->category?->specialty;
+        if (!$catSpecialty || $specialty === 'all' || $catSpecialty === 'all') {
+            return true;
+        }
+
+        return in_array($catSpecialty, explode('_', $specialty), true);
+    }
 }
