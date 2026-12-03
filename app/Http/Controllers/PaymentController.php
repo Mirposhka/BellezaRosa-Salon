@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Payment;
+use App\Models\Notification;
 use App\Notifications\PaymentStatusUpdated;
 use App\Models\Appointment;
 use App\Models\Customer;
@@ -15,6 +16,15 @@ use Illuminate\Support\Facades\Log;
 
 class PaymentController extends Controller
 {
+    private function authorizeAppointment(Appointment $appointment): void
+    {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        if ($user->isStaff() && (!$user->staff || $appointment->staff_id !== $user->staff->id)) {
+            abort(403, 'You can only manage payments for your own appointments.');
+        }
+    }
+
     public function index()
     {
         // Load payments with relationships
@@ -29,13 +39,14 @@ class PaymentController extends Controller
             });
         }
 
+        $statsBase = clone $query;
         $payments = $query->orderBy('created_at', 'desc')->paginate(20);
 
-        // Calculate payment statistics
-        $totalPayments = Payment::count();
-        $paidPayments = Payment::where('status', 'paid')->count();
-        $pendingPayments = Payment::where('status', 'pending')->count();
-        $failedPayments = Payment::where('status', 'failed')->count();
+        // Calculate payment statistics (scoped for staff)
+        $totalPayments = (clone $statsBase)->count();
+        $paidPayments = (clone $statsBase)->where('status', 'paid')->count();
+        $pendingPayments = (clone $statsBase)->where('status', 'pending')->count();
+        $failedPayments = (clone $statsBase)->where('status', 'failed')->count();
 
         return view('dashboard.payments.index', compact('payments', 'totalPayments', 'paidPayments', 'pendingPayments', 'failedPayments'));
     }
@@ -43,6 +54,9 @@ class PaymentController extends Controller
     public function show(Payment $payment)
     {
         $payment->load(['appointment.service', 'appointment.staff.user', 'customer']);
+        if ($payment->appointment) {
+            $this->authorizeAppointment($payment->appointment);
+        }
         return view('dashboard.payments.show', compact('payment'));
     }
 
@@ -52,6 +66,8 @@ class PaymentController extends Controller
         if (!$appointment instanceof Appointment) {
             $appointment = Appointment::findOrFail($appointment);
         }
+
+        $this->authorizeAppointment($appointment);
 
         // Payment can only be created after service is completed
         if ($appointment->status !== 'completed') {
@@ -133,6 +149,7 @@ class PaymentController extends Controller
         $request->validate($rules);
 
         $appointment = Appointment::with(['payment', 'service', 'staff'])->findOrFail($request->appointment_id);
+        $this->authorizeAppointment($appointment);
 
         // Payment can only be created after service is completed
         if ($appointment->status !== 'completed') {
@@ -215,6 +232,7 @@ class PaymentController extends Controller
         ]);
 
         $appointment = $payment->appointment->load('service', 'staff');
+        $this->authorizeAppointment($appointment);
 
         // If payment is being marked as paid, ensure it's not before the appointment date
         if ($request->status === 'paid' && now()->lt($appointment->start_datetime)) {
@@ -252,36 +270,40 @@ class PaymentController extends Controller
 
             $payment->update($updateData);
             
-            // If status changed, notify the customer
-            if ($oldStatus !== $newStatus) {
+            // If status changed, notify the customer's user account
+            if ($oldStatus !== $newStatus && $payment->customer && $payment->customer->user) {
+                $customerUser = $payment->customer->user;
                 $message = "Your payment status has been updated to: " . ucfirst($newStatus);
-                $payment->customer->notify(new PaymentStatusUpdated($payment, $message));
+                Notification::createNotification(
+                    $customerUser->id,
+                    'payment_status_update',
+                    [
+                        'payment_id' => $payment->id,
+                        'appointment_id' => $payment->appointment_id,
+                        'message' => $message,
+                        'icon' => 'fa-credit-card',
+                        'url' => route('customer.appointments.show', $payment->appointment_id),
+                    ]
+                );
+                $customerUser->notify(new PaymentStatusUpdated($payment, $message));
             }
 
-            // Update appointment status based on payment status
+            // Update appointment & commission based on payment status
             $appointment = $payment->appointment;
             if ($newStatus === 'paid') {
-                // Payment is paid - mark appointment as completed if service was done
                 if (in_array($appointment->status, ['in_progress', 'completed'])) {
                     $appointment->update(['status' => 'completed']);
                 }
-
-                // Create commission when payment is marked as paid
                 $this->createCommission($appointment, $payment);
-            } elseif ($newStatus === 'failed') {
-                // Payment failed - add reason to notes
+            } elseif (in_array($newStatus, ['failed', 'refunded'], true)) {
+                Commission::where('appointment_id', $appointment->id)
+                    ->pending()
+                    ->update(['status' => 'cancelled']);
+
                 if ($request->cancellation_reason) {
                     $currentNotes = $appointment->notes ? $appointment->notes . "\n" : '';
                     $appointment->update([
-                        'notes' => $currentNotes . "Payment failed: " . $request->cancellation_reason
-                    ]);
-                }
-            } elseif ($newStatus === 'refunded') {
-                // Payment refunded - requires reason
-                if ($request->cancellation_reason) {
-                    $currentNotes = $appointment->notes ? $appointment->notes . "\n" : '';
-                    $appointment->update([
-                        'notes' => $currentNotes . "Payment refunded: " . $request->cancellation_reason
+                        'notes' => $currentNotes . "Payment {$newStatus}: " . $request->cancellation_reason
                     ]);
                 }
             }
@@ -293,6 +315,9 @@ class PaymentController extends Controller
     public function edit(Payment $payment)
     {
         $payment->load(['appointment', 'customer']);
+        if ($payment->appointment) {
+            $this->authorizeAppointment($payment->appointment);
+        }
         return view('dashboard.payments.edit', compact('payment'));
     }
 
@@ -303,49 +328,54 @@ class PaymentController extends Controller
             'amount' => 'required|numeric|min:0',
             'reference_number' => 'nullable|string|max:100',
             'payment_details' => 'nullable|array',
-            'status' => 'required|in:pending,paid',
+            'status' => 'required|in:pending,paid,failed,refunded',
+            'cancellation_reason' => 'required_if:status,failed,refunded|nullable|string|max:255',
             'notes' => 'nullable|string'
         ]);
 
         $appointment = $payment->appointment->load('service', 'staff');
+        $this->authorizeAppointment($appointment);
 
-        // Validate payment data alignment
         $validation = $this->validatePaymentData($appointment, $request->all());
         if (!$validation['success']) {
             return back()->with('error', $validation['message']);
         }
 
-        // If payment is being marked as paid, ensure it's not before the appointment date
         if ($request->status === 'paid' && now()->lt($appointment->start_datetime)) {
             $formattedDate = $appointment->start_datetime->format('M j, Y g:i A');
             return back()->with('error', "Cannot mark payment as paid before the appointment date ($formattedDate).");
         }
 
-        // Only allow updating payment status to paid if the appointment is completed
         if ($request->status === 'paid' && $appointment->status !== 'completed') {
             return back()->with('error', 'Cannot mark payment as paid because the appointment is not yet completed.');
         }
 
-        // Start database transaction
         DB::beginTransaction();
 
         try {
+            $notes = $request->notes;
+            if ($request->cancellation_reason && in_array($request->status, ['failed', 'refunded'], true)) {
+                $notes = trim(($notes ? $notes . "\n" : '') . ucfirst($request->status) . ': ' . $request->cancellation_reason);
+            }
+
             $payment->update([
                 'method' => $request->input('method'),
                 'amount' => $request->amount,
                 'reference_number' => $request->reference_number,
-                'payment_details' => $request->payment_details ?? [],
+                'payment_details' => $request->payment_details ?? $payment->payment_details ?? [],
                 'status' => $request->status,
-                'notes' => $request->notes,
-                'paid_at' => $request->status === 'paid' ? now() : null
+                'notes' => $notes,
+                'paid_at' => $request->status === 'paid' ? ($payment->paid_at ?? now()) : null
             ]);
 
-            // If payment is marked as paid, ensure commission is created
-            if ($request->status === 'paid') {
-                if ($appointment->status === 'completed') {
-                    $appointment->update(['status' => 'completed']);
-                    $this->createCommission($appointment, $payment);
-                }
+            $appointment->update(['payment_method' => $request->input('method')]);
+
+            if ($request->status === 'paid' && $appointment->status === 'completed') {
+                $this->createCommission($appointment, $payment);
+            } elseif (in_array($request->status, ['failed', 'refunded'], true)) {
+                Commission::where('appointment_id', $appointment->id)
+                    ->pending()
+                    ->update(['status' => 'cancelled']);
             }
 
             DB::commit();
@@ -360,50 +390,20 @@ class PaymentController extends Controller
 
     public function createCommission(Appointment $appointment, Payment $payment)
     {
-        // Check if commission already exists for this appointment
-        $existingCommission = Commission::where('appointment_id', $appointment->id)->first();
+        $existingCommission = Commission::where('appointment_id', $appointment->id)
+            ->where('status', '!=', 'cancelled')
+            ->first();
         if ($existingCommission) {
-            Log::info('Commission already exists for appointment', [
-                'appointment_id' => $appointment->id,
-                'commission_id' => $existingCommission->id
-            ]);
-            return; // Commission already created
-        }
-
-        // Ensure appointment is completed before creating commission
-        if ($appointment->status !== 'completed') {
-            \Illuminate\Support\Facades\Log::warning('Cannot create commission for non-completed appointment', [
-                'appointment_id' => $appointment->id,
-                'status' => $appointment->status
-            ]);
             return;
         }
 
-        // Ensure payment is paid before creating commission
-        if ($payment->status !== 'paid') {
-            \Illuminate\Support\Facades\Log::warning('Cannot create commission for non-paid payment', [
-                'appointment_id' => $appointment->id,
-                'payment_status' => $payment->status
-            ]);
+        if ($appointment->status !== 'completed' || $payment->status !== 'paid' || !$appointment->staff_id) {
             return;
         }
 
-        $salonSettings = SalonSetting::first();
-        // Check both commission_rate and default_commission_rate for backward compatibility
-        $commissionRate = $salonSettings->commission_rate ?? $salonSettings->default_commission_rate ?? null;
-        
-        if (!$salonSettings || !$commissionRate) {
-            \Illuminate\Support\Facades\Log::warning('No commission rate set in salon settings', [
-                'appointment_id' => $appointment->id
-            ]);
-            return; // No commission rate set
-        }
-
-        // Ensure staff is assigned
-        if (!$appointment->staff_id) {
-            \Illuminate\Support\Facades\Log::warning('Cannot create commission for appointment without staff', [
-                'appointment_id' => $appointment->id
-            ]);
+        $salonSettings = SalonSetting::getSettings();
+        $commissionRate = $salonSettings->default_commission_rate;
+        if ($commissionRate === null) {
             return;
         }
 

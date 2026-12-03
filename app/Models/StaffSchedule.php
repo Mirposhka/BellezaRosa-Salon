@@ -17,8 +17,6 @@ class StaffSchedule extends Model
     ];
 
     protected $casts = [
-        'start_time' => 'datetime',
-        'end_time' => 'datetime',
         'is_active' => 'boolean',
         'max_appointments' => 'integer',
     ];

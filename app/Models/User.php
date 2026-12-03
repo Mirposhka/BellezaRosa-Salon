@@ -119,6 +119,11 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->role === 'customer';
     }
 
+    public function getNameAttribute(): string
+    {
+        return $this->full_name ?? $this->username ?? '';
+    }
+
     /**
      * Get formatted gender display
      */
@@ -135,18 +140,24 @@ class User extends Authenticatable implements MustVerifyEmail
     protected static function booted()
     {
         static::created(function ($user) {
-            if ($user->role === 'customer' && !$user->customer) {
-                Customer::create([
+            if ($user->role === 'customer' && !$user->customer()->exists()) {
+                $phone = $user->phone ?: ('0900' . str_pad((string) $user->id, 7, '0', STR_PAD_LEFT));
+                if (Customer::where('phone', $phone)->exists()) {
+                    $phone = '0900' . str_pad((string) $user->id, 7, '0', STR_PAD_LEFT);
+                }
+
+                $customer = Customer::create([
                     'user_id' => $user->id,
                     'full_name' => $user->full_name,
                     'username' => $user->username,
                     'email' => $user->email,
-                    'phone' => $user->phone ?? '0000000000',
-                    'gender' => 'other',
-                    'birth_date' => now()->subYears(18)->format('Y-m-d'),
+                    'phone' => $phone,
+                    'gender' => in_array($user->gender, ['male', 'female', 'other']) ? $user->gender : 'other',
+                    'birth_date' => null,
                     'total_visits' => 0,
                     'total_spent' => 0,
                 ]);
+                $user->setRelation('customer', $customer);
             }
         });
     }

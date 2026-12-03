@@ -1,321 +1,290 @@
 <p align="center">
-    <img src="https://raw.githubusercontent.com/bellezarosa/salon/main/public/images/logo.png" width="400" alt="Belleza Rosa Salon Logo">
+  <img src="public/images/logo.png" alt="Belleza Rosa Salon logo" width="180">
+</p>
+
+<h1 align="center">Belleza Rosa Salon</h1>
+
+<p align="center">
+  A Laravel 12 salon management system for bookings, staff, payments, inventory, and reports.
+  <br>
+  <strong>Live URL:</strong> &nbsp;
 </p>
 
 <p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+  <a href="https://github.com/Mirposhka/BellezaRosa-Salon"><img src="https://img.shields.io/badge/status-local%20development-yellow" alt="Status: local development"></a>
+  <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white" alt="PHP 8.2+">
+  <img src="https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white" alt="Laravel 12">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 3">
+  <img src="https://img.shields.io/badge/SQLite-default-003B57?logo=sqlite&logoColor=white" alt="SQLite">
 </p>
 
-## About Belleza Rosa Salon
+## Contents
 
-Belleza Rosa Salon is a comprehensive salon management system built with Laravel. This application provides a complete solution for managing appointments, customers, staff, payments, and business operations for beauty salons.
+- [Purpose](#purpose)
+- [Goal](#goal)
+- [What's in the app](#whats-in-the-app)
+- [How it works](#how-it-works)
+- [Requirements](#requirements)
+- [Run the project](#run-the-project)
+- [Database and Auth](#database-and-auth)
+- [Contributing and Deploy](#contributing-and-deploy)
+- [Scripts and Pipeline](#scripts-and-pipeline)
+- [Repository layout](#repository-layout)
+- [Brand](#brand)
 
-### Features
+## Purpose
 
-- **Appointment Management**: Schedule and manage appointments with ease
-- **Customer Management**: Keep track of customer preferences and history
-- **Staff Management**: Manage staff schedules and performance
-- **Payment Processing**: Handle multiple payment methods securely
-- **Business Analytics**: Track revenue and business performance
-- **Mobile Responsive**: Works seamlessly on all devices
-- **User Roles**: Admin, Staff, and Customer access levels
-- **Real-time Notifications**: Stay updated with appointment changes
+Running a salon means coordinating bookings, staff schedules, payments, commissions, inventory, and reporting. This repository implements that workflow as one Laravel application: a public-facing site for Belleza Rosa Salon in Davao City, plus role-specific dashboards for customers, staff, and admins.
 
-### Technology Stack
+**Who it's for**
 
-- **Backend**: Laravel 11
-- **Frontend**: Blade Templates, Tailwind CSS
-- **Database**: MySQL
-- **Authentication**: Laravel's built-in auth system
-- **Real-time**: Livewire components
+- **Salon clients** — browse the live service menu, book regular or premium services with add-ons, cancel appointments, message staff, and receive notifications.
+- **Salon staff** — view and update assigned appointments, manage weekly availability, and track commission reports.
+- **Salon admins/owners** — manage bookings, services, staff accounts, payments, commission payouts, inventory, reports, and salon hours.
 
-### Getting Started
+**What makes it different**
 
-1. Clone the repository
-2. Install dependencies: `composer install` and `npm install`
-3. Configure environment file: `.env`
-4. Run database migrations: `php artisan migrate`
-5. Seed database: `php artisan db:seed`
-6. Start development server: `php artisan serve`
+1. The public salon site and the internal back office live in one Laravel codebase, not separate products.
+2. Customer, staff, and admin routes share the same data but are separated by role middleware (`app/Http/Middleware/CheckRole.php`, registered in `bootstrap/app.php`).
+3. The workflow covers salon-specific operations beyond booking: service levels and add-ons, payment tracking, commissions, inventory logs, and downloadable reports.
 
-## Learning Belleza Rosa Salon
+## Goal
 
-Belleza Rosa Salon has a comprehensive documentation and video tutorial library, making it a breeze to get started with the application.
+**Stage:** local development — `.env.example` uses `APP_ENV=local`; the repository has no release tags, CI workflow, deployment configuration, or deployed platform.
 
-## Belleza Rosa Salon Sponsors
+**Product goal:** To give people quality services.
 
-We would like to extend our thanks to the following sponsors for funding Belleza Rosa Salon development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+| Functional objective (inferred) | Success signal |
+| --- | --- |
+| Give clients a self-service booking flow | Not defined |
+| Give staff one place to manage appointments, schedules, and commissions | Not defined |
+| Give admins control of services, staff, payments, commissions, inventory, and reports | Not defined |
 
-### Premium Partners
+> No strategy, roadmap, or analytics documents were found. The functional objectives above are inferred from the implemented workflows; success metrics are not defined.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## What's in the app
 
-## Contributing
+- **Public landing page** — live service menu with prices and durations, hours, location, contact details, and a Facebook link (`resources/views/landing.blade.php`).
+- **Username/password auth** — customer self-registration, active-account checks, and role-based redirects after login (`app/Http/Controllers/AuthController.php`).
+- **Customer portal** — dashboard, staff directory, appointment booking and cancellation, profile management, messages, and notifications.
+- **Staff portal** — assigned appointments, status updates, weekly schedule management, statistics, and commission reports.
+- **Admin dashboard** — date-range statistics, appointment lists and status updates, service management, and user/staff-account management.
+- **Payments** — cash, GCash, and bank transfer; pending, paid, failed, and refunded statuses; reference numbers and cash-change fields.
+- **Commissions** — rate settings, report generation, and single or bulk payouts.
+- **Inventory** — items, stock updates, daily update logs, and low-stock reporting.
+- **Reports** — appointment, revenue, and inventory views; report history; `.txt` downloads for each report type.
+- **Admin tools** — user role/activation management and salon settings (hours, slot interval, booking window, and cancellation cutoff).
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## How it works
 
-## Code of Conduct
+Belleza Rosa is a server-rendered Laravel monolith. Blade templates render the public site and the role-specific dashboards; Alpine.js handles small client-side interactions, and Vite bundles Tailwind CSS and JavaScript. SQLite stores application data and, by default, also backs sessions, cache, and queued jobs; mail is written to the log unless a transport is configured.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-
+```mermaid
+flowchart LR
+    C[Browser / mobile client] -->|HTTP| L[Laravel 12 app]
+    L -->|Blade + Alpine| C
+    L --> D[(SQLite)]
+    L --> Q[(Database queue)]
+    L --> M[Log mail driver]
+    L -. SMTP when configured .-> P[Email provider]
+    V[Vite + Tailwind build] -->|CSS + JS| C
 ```
-BellezaRosa
-├─ .editorconfig
-├─ app
-│  ├─ Http
-│  │  ├─ Controllers
-│  │  │  ├─ Admin
-│  │  │  │  └─ UserManagementController.php
-│  │  │  ├─ AppointmentController.php
-│  │  │  ├─ Auth
-│  │  │  │  ├─ AuthenticatedSessionController.php
-│  │  │  │  ├─ ConfirmablePasswordController.php
-│  │  │  │  ├─ EmailVerificationNotificationController.php
-│  │  │  │  ├─ EmailVerificationPromptController.php
-│  │  │  │  ├─ NewPasswordController.php
-│  │  │  │  ├─ PasswordController.php
-│  │  │  │  ├─ PasswordResetLinkController.php
-│  │  │  │  ├─ RegisteredUserController.php
-│  │  │  │  └─ VerifyEmailController.php
-│  │  │  ├─ AuthController.php
-│  │  │  ├─ Controller.php
-│  │  │  ├─ CustomerBookingController.php
-│  │  │  ├─ DashboardController.php
-│  │  │  ├─ InventoryController.php
-│  │  │  ├─ PaymentController.php
-│  │  │  ├─ ProfileController.php
-│  │  │  ├─ ReportsController.php
-│  │  │  └─ ServiceController.php
-│  │  ├─ Kernel.php
-│  │  ├─ Middleware
-│  │  │  └─ CheckRole.php
-│  │  └─ Requests
-│  │     ├─ Auth
-│  │     │  └─ LoginRequest.php
-│  │     └─ ProfileUpdateRequest.php
-│  ├─ Livewire
-│  │  ├─ Calendar.php
-│  │  └─ GuestBookingModal.php
-│  ├─ Models
-│  │  ├─ Appointment.php
-│  │  ├─ AppointmentAddon.php
-│  │  ├─ Customer.php
-│  │  ├─ InventoryItem.php
-│  │  ├─ InventoryUpdate.php
-│  │  ├─ Payment.php
-│  │  ├─ ReportHistory.php
-│  │  ├─ SalonSetting.php
-│  │  ├─ Service.php
-│  │  ├─ ServiceCategory.php
-│  │  ├─ Staff.php
-│  │  └─ User.php
-│  ├─ Observers
-│  │  └─ AppointmentObserver.php
-│  ├─ Providers
-│  │  └─ AppServiceProvider.php
-│  └─ View
-│     └─ Components
-│        ├─ AppLayout.php
-│        └─ GuestLayout.php
-├─ artisan
-├─ bootstrap
-│  ├─ app.php
-│  ├─ cache
-│  │  ├─ packages.php
-│  │  └─ services.php
-│  └─ providers.php
-├─ composer.json
-├─ composer.lock
-├─ config
-│  ├─ app.php
-│  ├─ auth.php
-│  ├─ cache.php
-│  ├─ database.php
-│  ├─ filesystems.php
-│  ├─ logging.php
-│  ├─ mail.php
-│  ├─ queue.php
-│  ├─ services.php
-│  └─ session.php
-├─ database
-│  ├─ factories
-│  │  └─ UserFactory.php
-│  ├─ migrations
-│  │  ├─ 0001_01_01_000000_create_users_table.php
-│  │  ├─ 0001_01_01_000001_create_cache_table.php
-│  │  ├─ 0001_01_01_000002_create_jobs_table.php
-│  │  ├─ 2025_11_19_032622_create_staff_table.php
-│  │  ├─ 2025_11_19_032630_create_customers_table.php
-│  │  ├─ 2025_11_19_032639_create_service_categories_table.php
-│  │  ├─ 2025_11_19_032647_create_services_table.php
-│  │  ├─ 2025_11_19_032656_create_appointments_table.php
-│  │  ├─ 2025_11_19_032704_create_appointment_addons_table.php
-│  │  ├─ 2025_11_19_032711_create_salon_settings_table.php
-│  │  ├─ 2025_11_19_151041_create_sessions_table.php
-│  │  ├─ 2025_12_01_011609_create_payments_table.php
-│  │  ├─ 2025_12_04_045244_create_simple_inventory_table.php
-│  │  └─ 2025_12_05_235919_create_report_history_table.php
-│  └─ seeders
-│     ├─ AppointmentAddonSeeder.php
-│     ├─ AppointmentSeeder.php
-│     ├─ CustomerSeeder.php
-│     ├─ DatabaseSeeder.php
-│     ├─ InventorySeeder.php
-│     ├─ PaymentSeeder.php
-│     ├─ ReportDataSeeder.php
-│     ├─ ServiceCategorySeeder.php
-│     └─ ServiceSeeder.php
-├─ package-lock.json
-├─ package.json
-├─ phpunit.xml
-├─ postcss.config.js
-├─ public
-│  ├─ .htaccess
-│  ├─ favicon.ico
-│  ├─ images
-│  │  ├─ aa.png
-│  │  ├─ logo.jpg
-│  │  └─ logo.png
-│  ├─ index.php
-│  └─ robots.txt
-├─ README.md
-├─ resources
-│  ├─ css
-│  │  └─ app.css
-│  ├─ js
-│  │  ├─ app.js
-│  │  └─ bootstrap.js
-│  └─ views
-│     ├─ auth
-│     │  ├─ confirm-password.blade.php
-│     │  ├─ forgot-password.blade.php
-│     │  ├─ login-custom.blade.php
-│     │  ├─ login.blade.php
-│     │  ├─ register-custom.blade.php
-│     │  ├─ register.blade.php
-│     │  ├─ reset-password.blade.php
-│     │  └─ verify-email.blade.php
-│     ├─ components
-│     │  ├─ application-logo.blade.php
-│     │  ├─ auth-session-status.blade.php
-│     │  ├─ danger-button.blade.php
-│     │  ├─ dropdown-link.blade.php
-│     │  ├─ dropdown.blade.php
-│     │  ├─ input-error.blade.php
-│     │  ├─ input-label.blade.php
-│     │  ├─ modal.blade.php
-│     │  ├─ nav-link.blade.php
-│     │  ├─ primary-button.blade.php
-│     │  ├─ responsive-nav-link.blade.php
-│     │  ├─ secondary-button.blade.php
-│     │  └─ text-input.blade.php
-│     ├─ dashboard
-│     │  ├─ appointments
-│     │  │  └─ index.blade.php
-│     │  ├─ index.blade.php
-│     │  ├─ inventory
-│     │  │  ├─ daily-update.blade.php
-│     │  │  └─ index.blade.php
-│     │  ├─ partials
-│     │  │  ├─ booking-modal.blade.php
-│     │  │  └─ customer-services-modal.blade.php
-│     │  ├─ payments
-│     │  │  ├─ create.blade.php
-│     │  │  ├─ edit.blade.php
-│     │  │  ├─ index.blade.php
-│     │  │  └─ show.blade.php
-│     │  ├─ reports
-│     │  │  ├─ appointments.blade.php
-│     │  │  ├─ index.blade.php
-│     │  │  ├─ inventory.blade.php
-│     │  │  └─ revenue.blade.php
-│     │  ├─ services
-│     │  │  └─ index.blade.php
-│     │  └─ users
-│     │     └─ index.blade.php
-│     ├─ dashboard.blade.php
-│     ├─ landing.blade.php
-│     ├─ layouts
-│     │  ├─ app.blade.php
-│     │  ├─ dashboard.blade.php
-│     │  ├─ guest.blade.php
-│     │  └─ navigation.blade.php
-│     ├─ livewire
-│     │  ├─ calendar.blade.php
-│     │  └─ guest-booking-modal.blade.php
-│     ├─ profile
-│     │  ├─ edit.blade.php
-│     │  └─ partials
-│     │     ├─ delete-user-form.blade.php
-│     │     ├─ update-password-form.blade.php
-│     │     └─ update-profile-information-form.blade.php
-│     └─ welcome.blade.php
-├─ routes
+
+## Requirements
+
+### Local runtime
+
+| Requirement | Verified version | Notes |
+| --- | --- | --- |
+| PHP | 8.2+ (tested 8.5.12) | `composer.json` requires `^8.2` |
+| Composer | 2.x (tested 2.10.2) | Installs PHP dependencies |
+| Node.js | tested 24.19.0 | No `engines` constraint in `package.json` |
+| npm | tested 12.2.3 | Installs frontend dependencies |
+| SQLite | default | `database/database.sqlite`; `pdo_sqlite` |
+| Git | — | To clone the repository |
+
+### Full-feature / deploy
+
+| Requirement | Why |
+| --- | --- |
+| Writable `storage/` and `bootstrap/cache/` | Laravel runtime |
+| Queue worker | Required for queued jobs (`QUEUE_CONNECTION=database`); `composer run dev` starts `queue:listen` |
+| Mail transport | Default is `log`; configure SMTP or a provider for real email |
+| Web server + HTTPS | No deploy config found; deployed platform: none |
+| MySQL/MariaDB/PostgreSQL | Optional; connection blocks exist in `config/database.php` |
+
+### Main packages
+
+| Package | Declared version | Role |
+| --- | --- | --- |
+| `laravel/framework` | `^12.0` | Application framework |
+| `tailwindcss` | `^3.1.0` | Styling |
+| `alpinejs` | `^3.15.2` | Frontend interactions |
+| `vite` | `^7.0.7` | Asset bundling |
+| `concurrently` | `^9.0.1` | Runs server, queue, and Vite together |
+| `phpunit/phpunit` | `^11.5.3` | Test suite |
+| `laravel/pint` | `^1.24` | PHP formatting |
+
+## Run the project
+
+```bash
+composer install
+npm install
+php -r "file_exists('.env') || copy('.env.example', '.env');"
+php artisan key:generate
+php -r "file_exists('database/database.sqlite') || touch('database/database.sqlite');"
+php artisan migrate --seed
+composer run dev
+```
+
+Open the URL printed by `artisan serve` (default `http://127.0.0.1:8000`). `composer run dev` starts the PHP server, the database queue listener, and Vite together.
+
+| Command | Purpose |
+| --- | --- |
+| `composer run dev` | Server + queue listener + Vite |
+| `php artisan serve` | PHP server only |
+| `npm run dev` | Vite only |
+| `npm run build` | Production asset build |
+| `php artisan migrate --seed` | Run migrations and seed demo data |
+
+### Environment variables
+
+| Variable | Purpose | Where to get it |
+| --- | --- | --- |
+| `APP_NAME` | Application name | Local value |
+| `APP_ENV` | `local` / `production` | Local value |
+| `APP_KEY` | Encryption key | `php artisan key:generate` |
+| `APP_DEBUG` | Detailed error output | Local value |
+| `APP_URL` | Base URL | Local server URL |
+| `APP_TIMEZONE` | Application timezone | `Asia/Manila` in `.env.example` |
+| `DB_CONNECTION` | Database driver | `sqlite` by default |
+| `DB_DATABASE` | Database path or name | Defaults to `database/database.sqlite` |
+| `SESSION_DRIVER` | Session store | `database` in `.env.example` |
+| `CACHE_STORE` | Cache store | `database` in `.env.example` |
+| `QUEUE_CONNECTION` | Queue driver | `database` in `.env.example` |
+| `MAIL_MAILER` | Mail transport | `log` locally; SMTP/provider for real mail |
+| `MAIL_HOST` / `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` | SMTP credentials | Mail provider |
+| `MAIL_FROM_ADDRESS` | Sender address | Your domain or provider |
+| `VITE_APP_NAME` | Frontend app name | Mirror `APP_NAME` |
+| `AWS_*` | Optional S3/SES credentials | AWS console |
+
+**Seeded accounts** (development only; all passwords are `password`):
+
+| Role | Username |
+| --- | --- |
+| Admin | `nina` |
+| Staff | `annacruz`, `mariasantos`, `lizareyes` |
+| Customer | `johnsmith`, `maryjohnson`, `davidwilliams` |
+
+## Database and Auth
+
+1. **Use SQLite locally (default).** Ensure `database/database.sqlite` exists; `DB_CONNECTION=sqlite` and the default `DB_DATABASE` point at it.
+2. **Create the schema and demo data.** Run `php artisan migrate --seed`. This creates the tables and seeds the admin, staff, customer, service, and inventory records.
+3. **Optional MySQL/MariaDB/PostgreSQL.** Set `DB_CONNECTION` plus `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD`, create the database, then rerun `php artisan migrate --seed`. Connection blocks exist in `config/database.php`.
+4. **Authenticate.** Login is username/password. Users have one of three roles — `admin`, `staff`, or `customer` — and inactive accounts are rejected. Registration creates a `customer`.
+5. **Run queued work.** Keep `php artisan queue:listen` running, or use `composer run dev`. Mail uses the `log` driver until `MAIL_*` is configured.
+6. **No external auth or payment gateway is configured.** Payments are recorded in the app; there are no OAuth, Stripe, or PayPal integrations in the codebase.
+
+## Contributing and Deploy
+
+```mermaid
+flowchart LR
+    F[Fork] --> B[Feature branch]
+    B --> P[Pull request to main]
+    P --> T[Run focused tests + npm run build]
+    T --> M[Merge to main]
+    M --> D[Deploy target: none]
+    D --> G[php artisan migrate --force]
+```
+
+1. Fork the repository and branch from `main`.
+2. Install dependencies with `composer install` and `npm install`.
+3. Make the change; update or add tests where behavior changes.
+4. Run `php artisan test --filter=CoreWorkflowsTest` and `npm run build`. The full `composer test` suite still contains inherited Breeze tests that are not green.
+5. Open a pull request against `main`.
+
+**Deploy:** no CI/CD workflow, Dockerfile, or deployment configuration exists in the repository, and there is no deployed platform. A production deploy needs a configured `.env`, `composer install --no-dev`, `npm run build`, `php artisan migrate --force`, writable `storage/` and `bootstrap/cache/`, and a queue worker. Add the real target and link to deploy or architecture docs here when available.
+
+## Scripts and Pipeline
+
+No CI pipeline is configured; these are the project's local automation commands.
+
+| Command | What it does |
+| --- | --- |
+| `composer run setup` | Installs PHP deps, creates `.env` if missing, generates a key, migrates, installs npm deps, and builds assets. Does not seed. |
+| `composer run dev` | Runs `php artisan serve`, `php artisan queue:listen`, and `npm run dev` concurrently. |
+| `composer test` | Clears config cache and runs `php artisan test`. |
+| `php artisan test --filter=CoreWorkflowsTest` | Runs the focused RBAC, payment, commission, messaging, and schedule tests. |
+| `npm run dev` | Starts the Vite dev server. |
+| `npm run build` | Builds production CSS/JS into `public/build`. |
+| `php artisan migrate --seed` | Runs migrations and the `DatabaseSeeder`. |
+| `./vendor/bin/pint` | Formats PHP with Laravel Pint. |
+
+> Known gap: the full `composer test` suite is not green — inherited Breeze auth tests still assume email login (the app uses username login), and the example feature test expects a migrated test database. The focused `CoreWorkflowsTest` suite passes (with PHP 8.5 deprecation warnings).
+
+## Repository layout
+
+```text
+BellezaRosa-Salon/
+├─ app/
+│  ├─ Helpers/
+│  ├─ Http/
+│  │  ├─ Controllers/        # Admin, auth, booking, payments, reports, staff
+│  │  ├─ Middleware/         # CheckRole
+│  │  └─ Requests/
+│  ├─ Models/
+│  ├─ Notifications/
+│  ├─ Observers/
+│  └─ Providers/
+├─ bootstrap/                # App bootstrap, middleware aliases, cache
+├─ config/                   # Laravel configuration
+├─ database/
+│  ├─ migrations/
+│  ├─ seeders/
+│  └─ database.sqlite        # Created locally
+├─ public/
+│  ├─ build/                 # Generated by Vite
+│  ├─ images/                # logo.png, logo.jpg, aa.png
+│  └─ index.php
+├─ resources/
+│  ├─ css/app.css
+│  ├─ js/
+│  └─ views/                 # Landing, auth, dashboards, reports
+├─ routes/
 │  ├─ auth.php
 │  ├─ console.php
 │  └─ web.php
-├─ storage
-│  ├─ app
-│  │  ├─ private
-│  │  └─ public
-│  ├─ framework
-│  │  ├─ cache
-│  │  │  └─ data
-│  │  ├─ sessions
-│  │  ├─ testing
-│  │  └─ views
-│  │     ├─ 207e961306ec1be7d30b6276b397a377.php
-│  │     ├─ 329722e19393b34dde2e0e570d7d81aa.php
-│  │     ├─ 5d52abc8e6ff9c804505d922092589c4.php
-│  │     ├─ 605fce9034d0265cce5898081aff84b7.php
-│  │     ├─ 7c7418bbdc2f38aba0d7e4b9e7e60bab.php
-│  │     ├─ 85b5a97e4d9dd9b3e32262794bbf583e.php
-│  │     ├─ 8a161524803fe9738604d964c12b1687.php
-│  │     ├─ 8d4e6f92e72450e8cb461d0b31ec422f.php
-│  │     ├─ 9a895f95d3066bf82499fb53d9853380.php
-│  │     ├─ a5103f5e51a2b0a1114b908fa3de70d7.php
-│  │     ├─ a91be48a3de149893fddf39064a52e3d.php
-│  │     ├─ b311b15ce52f90ddd2b7b430517279ec.php
-│  │     ├─ d2308de7c6d90613c781d5be7e4749eb.php
-│  │     ├─ d402f2d52d38443595e16e67ffc02ffe.php
-│  │     ├─ e9c2d0dfe251f0d112aa2fb4d4f4347d.php
-│  │     ├─ f740195ef81b2b64d8d8a704d66e0715.php
-│  │     ├─ f7d0d8938f91703e32ee0771543e0b87.php
-│  │     └─ ffba0a8de9e9ac5d15828047ec0c901a.php
-│  └─ logs
-├─ tailwind.config.js
-├─ tests
-│  ├─ Feature
-│  │  ├─ Auth
-│  │  │  ├─ AuthenticationTest.php
-│  │  │  ├─ EmailVerificationTest.php
-│  │  │  ├─ PasswordConfirmationTest.php
-│  │  │  ├─ PasswordResetTest.php
-│  │  │  ├─ PasswordUpdateTest.php
-│  │  │  └─ RegistrationTest.php
-│  │  ├─ ExampleTest.php
-│  │  └─ ProfileTest.php
-│  ├─ TestCase.php
-│  └─ Unit
-│     └─ ExampleTest.php
-└─ vite.config.js
-
+├─ storage/                  # Logs, framework cache, compiled views
+├─ tests/
+│  ├─ Feature/
+│  └─ Unit/
+├─ artisan
+├─ composer.json
+├─ package.json
+├─ vite.config.js
+└─ tailwind.config.js
 ```
+
+## Brand
+
+| Asset | Path |
+| --- | --- |
+| Primary logo | `public/images/logo.png` |
+| JPG logo variant | `public/images/logo.jpg` |
+| Landing hero photo | `public/images/aa.png` |
+| Favicon | `public/favicon.ico` |
+
+| Token | Hex | Use |
+| --- | --- | --- |
+| `--primary` | `#18181B` | Primary ink |
+| `--primary-dark` | `#09090B` | Dark text |
+| `--accent` | `#9F1239` | Rose accent |
+| `--accent-soft` | `#FFF1F2` | Soft accent surface |
+| `--surface` / `--light` | `#F7F7F5` | Page background |
+| `--border-subtle` | `#E4E4E7` | Borders |
+
+**Typography:** Playfair Display for display headings; Plus Jakarta Sans for body copy (`resources/css/app.css`, landing `<head>`).
+
+<p align="center">
+  <sub>Belleza Rosa Salon · Davao City, Philippines · Built with Laravel 12, Tailwind CSS, and Alpine.js</sub>
+</p>

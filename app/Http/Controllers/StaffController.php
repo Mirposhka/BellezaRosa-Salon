@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use App\Models\Appointment;
+use App\Models\SalonSetting;
 use App\Models\Staff;
 use App\Models\Commission;
 use Carbon\Carbon;
@@ -69,6 +70,7 @@ class StaffController extends Controller
 
         // Monthly commission (we'll implement commission system next)
         $monthlyCommission = Commission::where('staff_id', $staff->id)
+            ->where('status', '!=', 'cancelled')
             ->whereMonth('created_at', now()->month)
             ->whereYear('created_at', now()->year)
             ->sum('amount');
@@ -119,7 +121,7 @@ class StaffController extends Controller
             $query->whereDate('start_datetime', $date);
         }
 
-        $appointments = $query->orderBy('start_datetime', 'desc')->paginate(20);
+        $appointments = $query->orderBy('start_datetime', 'desc')->paginate(20)->withQueryString();
 
         return view('dashboard.staff.appointments', compact('appointments'));
     }
@@ -141,6 +143,7 @@ class StaffController extends Controller
 
         // Get all commissions for the staff member with pagination
         $commissions = Commission::where('staff_id', $staff->id)
+            ->where('status', '!=', 'cancelled')
             ->when($year, function ($query) use ($year) {
                 return $query->whereYear('created_at', $year);
             })
@@ -149,19 +152,24 @@ class StaffController extends Controller
             })
             ->with(['appointment.service', 'appointment.customer'])
             ->orderBy('created_at', 'desc')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        // Calculate summary statistics
-        $totalCommissions = Commission::where('staff_id', $staff->id)->sum('amount');
-        
+        $totalCommissions = Commission::where('staff_id', $staff->id)
+            ->where('status', '!=', 'cancelled')
+            ->sum('amount');
+
         $monthlyCommissions = Commission::where('staff_id', $staff->id)
+            ->where('status', '!=', 'cancelled')
             ->whereYear('created_at', $year)
             ->whereMonth('created_at', $month)
             ->sum('amount');
-            
+
         $pendingCommissions = Commission::where('staff_id', $staff->id)
             ->where('status', 'pending')
             ->sum('amount');
+
+        $paymentDay = SalonSetting::getSettings()->commission_payment_day ?? 15;
 
         return view('dashboard.staff.commission', compact(
             'commissions',
@@ -169,49 +177,9 @@ class StaffController extends Controller
             'monthlyCommissions',
             'pendingCommissions',
             'year',
-            'month'
+            'month',
+            'paymentDay'
         ));
-    }
-
-    /**
-     * Submit daily service report
-     */
-    public function submitServiceReport(Request $request)
-    {
-        $user = Auth::user();
-        $staff = $user->staff;
-
-        if (!$staff) {
-            abort(403, 'Staff profile not found.');
-        }
-
-        $request->validate([
-            'report_date' => 'required|date',
-            'completed_services' => 'nullable|array',
-            'notes' => 'nullable|string|max:1000',
-            'materials_used' => 'nullable|string|max:500'
-        ]);
-
-        // Update completed services
-        if ($request->completed_services) {
-            Appointment::whereIn('id', $request->completed_services)
-                ->where('staff_id', $staff->id)
-                ->update(['status' => 'completed']);
-        }
-
-        // TODO: ServiceReport model not yet implemented
-        // Create service report
-        // ServiceReport::create([
-        //     'staff_id' => $staff->id,
-        //     'report_date' => $request->report_date,
-        //     'completed_services' => $request->completed_services ?? [],
-        //     'notes' => $request->notes,
-        //     'materials_used' => $request->materials_used,
-        //     'submitted_at' => now()
-        // ]);
-
-        return redirect()->route('staff.dashboard')
-            ->with('success', 'Service report submitted successfully!');
     }
 
     /**
@@ -242,6 +210,7 @@ class StaffController extends Controller
             ->count();
 
         $monthlyCommission = Commission::where('staff_id', $staff->id)
+            ->where('status', '!=', 'cancelled')
             ->whereMonth('created_at', now()->month)
             ->whereYear('created_at', now()->year)
             ->sum('amount');

@@ -291,8 +291,9 @@ document.addEventListener('DOMContentLoaded', function() {
         totalAmountEl.textContent = `₱${totalAmount.toFixed(2)}`;
     }
     
-    // Make removeAddon globally available
+    // Make addon helpers globally available
     window.removeAddon = removeAddon;
+    window.updatePriceSummary = updatePriceSummary;
     
     // Initial update
     updatePriceSummary();

@@ -91,21 +91,13 @@ class CheckRole
      */
     private function handleCustomerRestrictions(Request $request, Closure $next, $user): Response
     {
-        // Customers can only access their own data
-        if ($request->routeIs('customer.dashboard') || 
-            $request->routeIs('appointments.*') ||
-            $request->routeIs('profile.*')) {
-            
-            // For appointment-related routes, ensure customer can only access their own appointments
-            if ($request->routeIs('appointments.*')) {
-                $this->filterCustomerAppointments($request, $user);
-            }
-            
+        // Allow access to customer-specific routes (with ownership enforcement on appointments)
+        if ($request->routeIs('customer.appointments.*') || $request->routeIs('appointments.*')) {
+            $this->filterCustomerAppointments($request, $user);
             return $next($request);
         }
 
-        // Allow access to customer-specific routes
-        if ($request->routeIs('customer.*')) {
+        if ($request->routeIs('customer.*') || $request->routeIs('profile.*')) {
             return $next($request);
         }
 
@@ -115,8 +107,7 @@ class CheckRole
         }
 
         // Deny access to admin routes
-        if (str_starts_with($request->path(), 'dashboard') && 
-            !$request->routeIs('dashboard.index')) {
+        if (str_starts_with($request->path(), 'dashboard')) {
             abort(403, 'Customers do not have access to the admin dashboard.');
         }
 
@@ -131,29 +122,9 @@ class CheckRole
         // Store staff ID for later use
         $request->attributes->set('staff_id', $staff->id);
         
-        // For appointment-related routes, staff can only see their own appointments
-        if ($request->routeIs('dashboard.appointments.*') || 
-            $request->routeIs('appointments.*')) {
+        // For staff appointment routes, enforce ownership
+        if ($request->routeIs('staff.appointments.*')) {
             $this->filterStaffAppointments($request, $staff);
-        }
-        
-        // Staff cannot access user management
-        if ($request->routeIs('dashboard.users.*')) {
-            abort(403, 'Staff cannot access user management.');
-        }
-        
-        // Staff cannot access certain reports
-        if ($request->routeIs('dashboard.reports.*')) {
-            $allowedReports = ['appointments', 'revenue'];
-            $currentRoute = $request->route()->getName();
-            
-            foreach ($allowedReports as $allowed) {
-                if (str_contains($currentRoute, $allowed)) {
-                    return; // Allow access
-                }
-            }
-            
-            abort(403, 'Staff cannot access this report.');
         }
     }
 
@@ -167,9 +138,8 @@ class CheckRole
             $request->merge(['staff_id' => $staff->id]);
         }
         
-        // For update/delete actions, check if appointment belongs to staff
-        if ($request->routeIs('*.update') || $request->routeIs('*.destroy') || 
-            $request->routeIs('*.status')) {
+        // For show/status actions, check if appointment belongs to staff
+        if ($request->routeIs('*.show') || $request->routeIs('*.status')) {
             $appointmentParam = $request->route('appointment');
             
             // Handle both model binding (Appointment instance) and ID (string/int)
@@ -206,21 +176,18 @@ class CheckRole
         }
 
         // For index/show actions, customer can only see their own appointments
-        if ($request->routeIs('appointments.index') || $request->routeIs('appointments.show')) {
+        if ($request->routeIs('*.index') || $request->routeIs('*.show')) {
             $request->merge(['customer_id' => $user->customer->id]);
         }
-        
-        // For update/cancel actions, check if appointment belongs to customer
-        if ($request->routeIs('appointments.update') || 
-            $request->routeIs('appointments.destroy') || 
-            $request->routeIs('appointments.cancel')) {
-            
-            $appointmentId = $request->route('appointment');
-            if ($appointmentId) {
-                $appointment = Appointment::findOrFail($appointmentId);
-                if ($appointment->customer_id !== $user->customer->id) {
-                    abort(403, 'You can only modify your own appointments.');
-                }
+
+        // For any route bound to an {appointment}, verify ownership
+        $appointmentParam = $request->route('appointment');
+        if ($appointmentParam) {
+            $appointment = $appointmentParam instanceof Appointment
+                ? $appointmentParam
+                : Appointment::find($appointmentParam);
+            if ($appointment && $appointment->customer_id !== $user->customer->id) {
+                abort(403, 'You can only access your own appointments.');
             }
         }
     }

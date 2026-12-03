@@ -22,14 +22,15 @@
 @endphp
 
 <div class="w-full md:w-72 flex-shrink-0">
-    <!-- User Welcome Card -->
-    <div class="bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] p-6 rounded-2xl shadow-lg mb-6 text-white">
-        <div class="flex items-center space-x-4">
-            <div class="w-14 h-14 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center text-2xl font-bold">
+    <!-- User Card -->
+    <div class="bg-white p-5 rounded-xl border border-zinc-200 mb-4">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 bg-zinc-900 text-white rounded-full flex items-center justify-center text-sm font-semibold shrink-0">
                 {{ $userInitial }}
             </div>
-            <div>
-                <h3 class="font-bold text-lg">{{ $userName }}</h3>
+            <div class="min-w-0">
+                <h3 class="font-semibold text-sm text-zinc-900 truncate">{{ $userName }}</h3>
+                <p class="text-xs text-zinc-500">Customer</p>
             </div>
         </div>
     </div>

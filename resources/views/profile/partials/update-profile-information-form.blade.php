@@ -6,30 +6,18 @@
         @csrf
     </form>
 
-    <form method="post" action="{{ request()->routeIs('customer.*') ? route('customer.profile.update') : (request()->routeIs('staff.*') ? route('staff.profile.update') : route('profile.update')) }}" enctype="multipart/form-data" class="space-y-5">
+    <form method="post" action="{{ request()->routeIs('customer.*') ? route('customer.profile.update') : (request()->routeIs('staff.*') ? route('staff.profile.update') : route('profile.update')) }}" class="space-y-5">
         @csrf
         @method('patch')
 
-        <!-- Avatar Upload -->
-        <div class="flex items-center gap-5">
-            <div class="shrink-0">
-                @if($user->avatar)
-                    <img id="avatar-preview" class="h-20 w-20 rounded-full object-cover border-2 border-gray-200" 
-                         src="{{ asset('storage/' . $user->avatar) }}" alt="{{ $user->full_name }}">
-                @else
-                    <div class="h-20 w-20 rounded-full bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center border-2 border-pink-200">
-                        <span class="text-2xl font-bold text-white">{{ strtoupper(substr($user->full_name, 0, 1)) }}</span>
-                    </div>
-                @endif
+        <!-- User Avatar Badge (read-only initials) -->
+        <div class="flex items-center gap-4">
+            <div class="h-16 w-16 rounded-full bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center border-2 border-pink-200 shrink-0">
+                <span class="text-xl font-bold text-white">{{ strtoupper(substr($user->full_name ?: $user->username, 0, 1)) }}</span>
             </div>
             <div>
-                <label class="inline-flex items-center px-4 py-2 bg-white border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 cursor-pointer transition">
-                    <i class="fas fa-camera mr-2 text-gray-400"></i>
-                    Change Photo
-                    <input type="file" name="avatar" id="avatar" class="hidden" accept="image/*" onchange="previewAvatar(this)">
-                </label>
-                <p class="mt-1 text-xs text-gray-500">JPG, PNG up to 2MB</p>
-                <x-input-error class="mt-2" :messages="$errors->get('avatar')" />
+                <p class="font-semibold text-gray-900">{{ $user->full_name }}</p>
+                <p class="text-xs text-gray-500">{{ ucfirst($user->role) }} Account</p>
             </div>
         </div>
 

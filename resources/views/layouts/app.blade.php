@@ -9,36 +9,21 @@
     <title>@yield('title', config('app.name', 'Belleza Rosa Spa'))</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     
     <style>
-        :root {
-            --primary: #1E40AF;
-            --primary-light: #3B82F6;
-            --primary-dark: #1E3A8A;
-            --gold: #F59E0B;
-            --gold-light: #FBBF24;
-            --gold-dark: #D97706;
-            --white: #FFFFFF;
-            --light: #F8FAFC;
-            --gray: #64748B;
-            --dark: #1E293B;
-        }
-
-        body {
-            font-family: 'Poppins', sans-serif;
-        }
-        
         /* Smooth dropdown transitions */
         [data-dropdown] {
-            transition: opacity 0.2s ease, transform 0.2s ease;
+            transition: opacity 0.18s ease, transform 0.18s ease;
             transform-origin: top right;
         }
         
         [data-dropdown].hidden {
             opacity: 0;
-            transform: scale(0.95);
+            transform: scale(0.96);
             pointer-events: none;
         }
         
@@ -53,10 +38,16 @@
             font-weight: 600;
         }
         
-        /* Header shadow on scroll */
+        /* Frosted glass header */
+        #header {
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+
         #header.scrolled {
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-            background: rgba(255, 255, 255, 0.98);
+            box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.12);
+            background: rgba(255, 255, 255, 0.96);
         }
         
         /* Mobile menu styles */
@@ -82,6 +73,24 @@
 </head>
 
 <body class="font-sans antialiased">
+    @if (auth()->check() && (auth()->user()->isAdmin() || auth()->user()->isStaff()))
+        <header class="sticky top-0 z-40 bg-white border-b border-gray-100">
+            <div class="container" style="max-width: 1200px; margin: 0 auto; padding: 0 20px;">
+                <nav class="flex items-center justify-between py-3" aria-label="Page navigation">
+                    <a href="{{ auth()->user()->isAdmin() ? route('dashboard.index') : route('staff.dashboard') }}"
+                       class="flex items-center gap-2.5">
+                        <img src="{{ asset('images/logo.png') }}" alt="Belleza Rosa Logo" class="h-9 w-auto">
+                        <span class="hidden sm:inline font-display text-lg font-semibold text-zinc-900">Belleza Rosa</span>
+                    </a>
+                    <a href="{{ auth()->user()->isAdmin() ? route('dashboard.index') : route('staff.dashboard') }}"
+                       class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-zinc-200 text-sm font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors whitespace-nowrap">
+                        <i class="fas fa-arrow-left text-xs"></i>
+                        <span>Back to dashboard</span>
+                    </a>
+                </nav>
+            </div>
+        </header>
+    @else
     <!-- Header with improved navigation -->
     <header id="header" class="sticky top-0 z-40 bg-white border-b border-gray-100 transition-all duration-300">
         <div class="container" style="max-width: 1200px; margin: 0 auto; padding: 0 20px;">
@@ -92,10 +101,9 @@
                     <img src="{{ asset('images/logo.png') }}" alt="Belleza Rosa Logo"
                         class="h-10 w-auto transition-transform group-hover:scale-105">
                     <div class="flex flex-col">
-                        <span class="text-xl font-bold bg-gradient-to-r from-[var(--primary)] to-[var(--primary-dark)] bg-clip-text text-transparent leading-tight">
+                        <span class="font-display text-lg font-semibold text-zinc-900 leading-tight">
                             Belleza Rosa
                         </span>
-                        <span class="text-xs text-[var(--gold)] font-medium leading-none">Premium Salon</span>
                     </div>
                 </a>
 
@@ -129,15 +137,15 @@
                         @else
                             <li><a href="/#features" class="text-gray-600 hover:text-gray-900 transition-colors">Features</a></li>
                             <li><a href="/#services" class="text-gray-600 hover:text-gray-900 transition-colors">Services</a></li>
-                            <li><a href="/#about" class="text-gray-600 hover:text-gray-900 transition-colors">About</a></li>
-                            <li><a href="/#contact" class="text-gray-600 hover:text-gray-900 transition-colors">Contact</a></li>
+                            <li><a href="/#footer" class="text-gray-600 hover:text-gray-900 transition-colors">About</a></li>
+                            <li><a href="/#footer" class="text-gray-600 hover:text-gray-900 transition-colors">Contact</a></li>
                         @endif
 
                         @if (auth()->user()->isAdmin() || auth()->user()->isStaff())
                             <li>
-                                <a href="{{ route('dashboard.index') }}" 
-                                   class="inline-flex items-center px-5 py-2.5 bg-gradient-to-r from-[var(--primary)] to-[var(--primary-dark)] text-white rounded-full font-semibold shadow-lg hover:shadow-xl transition-all hover:-translate-y-0.5">
-                                    <i class="fas fa-chart-line mr-2"></i> Dashboard
+                                <a href="{{ auth()->user()->isAdmin() ? route('dashboard.index') : route('staff.dashboard') }}"
+                                   class="inline-flex items-center px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-sm font-medium transition-colors">
+                                    Dashboard
                                 </a>
                             </li>
                         @else
@@ -224,12 +232,12 @@
                     @else
                         <li><a href="/#features" class="text-gray-600 hover:text-gray-900 transition-colors">Features</a></li>
                         <li><a href="/#services" class="text-gray-600 hover:text-gray-900 transition-colors">Services</a></li>
-                        <li><a href="/#about" class="text-gray-600 hover:text-gray-900 transition-colors">About</a></li>
-                        <li><a href="/#contact" class="text-gray-600 hover:text-gray-900 transition-colors">Contact</a></li>
+                        <li><a href="/#footer" class="text-gray-600 hover:text-gray-900 transition-colors">About</a></li>
+                        <li><a href="/#footer" class="text-gray-600 hover:text-gray-900 transition-colors">Contact</a></li>
                         <li>
                             <a href="{{ route('login') }}" 
-                               class="inline-flex items-center px-6 py-3 bg-gradient-to-r from-[var(--primary)] to-[var(--primary-dark)] text-white rounded-full font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 hover:scale-105 border border-blue-600/20">
-                                <i class="fas fa-sign-in-alt mr-2"></i> Login
+                               class="inline-flex items-center px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg text-sm font-medium transition-colors">
+                                Sign in
                             </a>
                         </li>
                     @endauth
@@ -253,6 +261,10 @@
                     <a href="{{ route('customer.profile.edit') }}" class="flex items-center px-4 py-3 rounded-lg {{ request()->routeIs('customer.profile.*') ? 'bg-pink-50 text-pink-600' : 'text-gray-700 hover:bg-gray-50' }}">
                         <i class="fas fa-user-circle mr-3 w-5"></i> Profile
                     </a>
+                @elseif (auth()->user()->isAdmin() || auth()->user()->isStaff())
+                    <a href="{{ auth()->user()->isAdmin() ? route('dashboard.index') : route('staff.dashboard') }}" class="flex items-center px-4 py-3 rounded-lg text-gray-700 hover:bg-gray-50">
+                        <i class="fas fa-chart-line mr-3 w-5"></i> Dashboard
+                    </a>
                 @endif
                 <hr class="border-gray-100">
                 <form method="POST" action="{{ route('logout') }}">
@@ -268,6 +280,7 @@
             @endauth
         </div>
     </header>
+    @endif
 
     <main class="min-h-screen bg-gradient-to-b from-gray-50 to-white">
         <!-- Flash Messages -->
@@ -351,7 +364,7 @@
                                 </li>
                                 <li class="flex items-start">
                                     <i class="fas fa-map-marker-alt mr-2 text-[var(--primary)] w-4 mt-1"></i>
-                                    <span>2nd Floor Victoria Plaza, Davao City</span>
+                                    <span>31 A Iñigo Street, Barangay 18-B, Davao City, 8000</span>
                                 </li>
                             </ul>
                         </div>
@@ -384,7 +397,6 @@
         </div>
     </div>
 
-    @livewireScripts
     @stack('scripts')
 
     <script>

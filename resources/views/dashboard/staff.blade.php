@@ -128,7 +128,19 @@
                                     </td>
                                     <td class="px-4 py-3">
                                         <div class="flex space-x-2">
-                                            @if ($appointment->status == 'scheduled' || $appointment->status == 'confirmed')
+                                            @if ($appointment->status == 'scheduled')
+                                                <form action="{{ route('staff.appointments.status', $appointment) }}"
+                                                    method="POST" class="inline">
+                                                    @csrf
+                                                    <input type="hidden" name="status" value="confirmed">
+                                                    <button type="submit" class="text-blue-600 hover:text-blue-800"
+                                                        title="Confirm Appointment">
+                                                        <i class="fas fa-check"></i>
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            @if ($appointment->status == 'confirmed')
                                                 <form action="{{ route('staff.appointments.status', $appointment) }}"
                                                     method="POST" class="inline">
                                                     @csrf
@@ -178,10 +190,10 @@
                     <i class="fas fa-tasks text-green-500 mr-2"></i> Quick Actions
                 </h3>
                 <div class="space-y-4">
-                    <button onclick="openServiceReportModal()"
-                        class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl transition transform hover:-translate-y-1 flex items-center justify-center">
-                        <i class="fas fa-file-alt mr-2"></i> Daily Service Report
-                    </button>
+                    <a href="{{ route('staff.appointments') }}"
+                        class="block w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl transition transform hover:-translate-y-1 flex items-center justify-center">
+                        <i class="fas fa-calendar-check mr-2"></i> My Appointments
+                    </a>
 
                     <a href="{{ route('staff.commission') }}"
                         class="block w-full bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-3 rounded-xl transition transform hover:-translate-y-1 flex items-center justify-center">
@@ -230,7 +242,7 @@
 
                     @if ($upcomingAppointments->count() > 5)
                         <div class="mt-4 text-center">
-                            <a href="{{ route('dashboard.appointments.index') }}"
+                            <a href="{{ route('staff.appointments') }}"
                                 class="text-blue-600 hover:text-blue-800 text-sm font-medium">
                                 View All Upcoming Appointments <i class="fas fa-arrow-right ml-1"></i>
                             </a>
@@ -245,101 +257,7 @@
         </div>
     </div>
 
-    <!-- Service Report Modal -->
-    <div id="serviceReportModal"
-        class="fixed inset-0 bg-black bg-opacity-60 z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-screen overflow-y-auto">
-            <div class="bg-gradient-to-r from-green-900 to-green-700 text-white p-6 rounded-t-2xl">
-                <div class="flex justify-between items-center">
-                    <h2 class="text-2xl font-bold">Daily Service Report</h2>
-                    <button onclick="closeServiceReportModal()"
-                        class="text-white hover:bg-white hover:bg-opacity-20 rounded-full p-2">
-                        <i class="fas fa-times text-2xl"></i>
-                    </button>
-                </div>
-            </div>
-            <div class="p-6">
-                <form id="serviceReportForm" action="{{ route('staff.service-report') }}" method="POST">
-                    @csrf
-                    <div class="space-y-4">
-                        <div class="form-group">
-                            <label class="block text-gray-700 font-semibold mb-2">Date *</label>
-                            <input type="date" name="report_date" value="{{ date('Y-m-d') }}" required
-                                class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-4 focus:ring-green-200 focus:border-green-600 outline-none">
-                        </div>
-
-                        <div class="form-group">
-                            <label class="block text-gray-700 font-semibold mb-2">Services Completed *</label>
-                            <div id="servicesContainer">
-                                @foreach ($todaySchedule as $appointment)
-                                    @if ($appointment->status == 'completed')
-                                        <div class="mb-3 p-3 border border-gray-200 rounded-lg">
-                                            <div class="flex justify-between items-center mb-2">
-                                                <div class="font-medium">{{ $appointment->service->name ?? 'Service Unavailable' }}</div>
-                                                <div class="text-sm text-gray-500">{{ $appointment->customer->full_name ?? 'N/A' }}
-                                                </div>
-                                            </div>
-                                            <div class="flex items-center justify-between text-sm">
-                                                <div>
-                                                    <span class="font-medium">Time:</span>
-                                                    {{ $appointment->start_datetime->format('g:i A') }}
-                                                </div>
-                                                <div>
-                                                    <span class="font-medium">Amount:</span>
-                                                    ₱{{ number_format($appointment->total_amount, 2) }}
-                                                </div>
-                                            </div>
-                                            <input type="hidden" name="completed_services[]"
-                                                value="{{ $appointment->id }}">
-                                        </div>
-                                    @endif
-                                @endforeach
-                            </div>
-
-                            @if ($todaySchedule->where('status', 'completed')->count() == 0)
-                                <p class="text-gray-500 text-sm italic">No completed services for today yet</p>
-                            @endif
-                        </div>
-
-                        <div class="form-group">
-                            <label class="block text-gray-700 font-semibold mb-2">Additional Notes</label>
-                            <textarea name="notes" rows="3"
-                                class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-4 focus:ring-green-200 focus:border-green-600 outline-none"
-                                placeholder="Any additional notes about today's services..."></textarea>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="block text-gray-700 font-semibold mb-2">Materials Used (Optional)</label>
-                            <textarea name="materials_used" rows="2"
-                                class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-4 focus:ring-green-200 focus:border-green-600 outline-none"
-                                placeholder="List any materials or products used..."></textarea>
-                        </div>
-                    </div>
-
-                    <div class="mt-6 flex justify-end space-x-4">
-                        <button type="button" onclick="closeServiceReportModal()"
-                            class="px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-xl hover:bg-gray-50 transition">
-                            Cancel
-                        </button>
-                        <button type="submit"
-                            class="px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg transform hover:scale-105 transition">
-                            <i class="fas fa-file-export mr-2"></i> Submit Report
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </div>
-
     <script>
-        function openServiceReportModal() {
-            document.getElementById('serviceReportModal').classList.remove('hidden');
-        }
-
-        function closeServiceReportModal() {
-            document.getElementById('serviceReportModal').classList.add('hidden');
-        }
-
         // Update statistics periodically
         function updateStaffStatistics() {
             fetch('{{ route("staff.statistics") }}')

@@ -54,18 +54,6 @@ class ServiceController extends Controller
         return view('dashboard.services.index', compact('services', 'categories', 'servicesByCategory'));
     }
 
-    public function create()
-    {
-        /** @var \App\Models\User|null $user */
-        $user = Auth::user();
-        if (!$user || !$user->isAdmin()) {
-            abort(403, 'Unauthorized access.');
-        }
-
-        $categories = ServiceCategory::all();
-        return view('dashboard.services.create', compact('categories'));
-    }
-
     public function store(Request $request)
     {
         /** @var \App\Models\User|null $user */
@@ -125,29 +113,6 @@ class ServiceController extends Controller
             ->with('success', 'Service created successfully!');
     }
 
-    public function show(Service $service)
-    {
-        /** @var \App\Models\User|null $user */
-        $user = Auth::user();
-        if (!$user || (!$user->isAdmin() && !$user->isStaff())) {
-            abort(403, 'Unauthorized access.');
-        }
-
-        return view('dashboard.services.show', compact('service'));
-    }
-
-    public function edit(Service $service)
-    {
-        /** @var \App\Models\User|null $user */
-        $user = Auth::user();
-        if (!$user || !$user->isAdmin()) {
-            abort(403, 'Unauthorized access.');
-        }
-
-        $categories = ServiceCategory::all();
-        return view('dashboard.services.edit', compact('service', 'categories'));
-    }
-
     public function update(Request $request, Service $service)
     {
         /** @var \App\Models\User|null $user */
@@ -157,7 +122,20 @@ class ServiceController extends Controller
         }
 
         $request->validate([
-            'name' => 'required|string|max:100',
+            'name' => [
+                'required',
+                'string',
+                'max:100',
+                function ($attribute, $value, $fail) use ($request, $service) {
+                    $exists = Service::where('category_id', $request->category_id)
+                        ->where('name', $value)
+                        ->where('id', '!=', $service->id)
+                        ->exists();
+                    if ($exists) {
+                        $fail("A service named '{$value}' already exists in this category.");
+                    }
+                },
+            ],
             'category_id' => 'required|exists:service_categories,id',
             'duration_minutes' => 'required|integer|min:30',
             'price_regular' => 'required|numeric|min:0',
@@ -173,16 +151,20 @@ class ServiceController extends Controller
             'duration_minutes' => $request->duration_minutes,
             'price_regular' => $request->price_regular,
             'price_premium' => $request->price_premium,
-            'is_premium' => $request->has('is_premium'),
+            'is_premium' => $request->boolean('is_premium', $service->is_premium),
             'description' => $request->description,
-            'is_active' => $request->has('is_active'),
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $service->is_active,
         ]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['success' => true, 'service' => $service->fresh()]);
+        }
 
         return redirect()->route('dashboard.services.index')
             ->with('success', 'Service updated successfully!');
     }
 
-    public function destroy(Service $service)
+    public function destroy(Request $request, Service $service)
     {
         /** @var \App\Models\User|null $user */
         $user = Auth::user();
@@ -190,7 +172,18 @@ class ServiceController extends Controller
             abort(403, 'Unauthorized access.');
         }
 
+        if ($service->appointments()->exists()) {
+            $msg = 'Cannot delete this service because it has existing appointments.';
+            return ($request->expectsJson() || $request->ajax())
+                ? response()->json(['success' => false, 'message' => $msg], 422)
+                : redirect()->route('dashboard.services.index')->with('error', $msg);
+        }
+
         $service->delete();
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['success' => true]);
+        }
 
         return redirect()->route('dashboard.services.index')
             ->with('success', 'Service deleted successfully!');

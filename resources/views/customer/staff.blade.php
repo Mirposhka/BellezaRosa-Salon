@@ -10,8 +10,11 @@
         <div class="flex-1 min-w-0">
             <!-- Page Header -->
             <div class="mb-6">
-                <h1 class="text-2xl font-bold text-gray-900 mb-2">Book a Service</h1>
-                <p class="text-gray-500 text-sm">Select a staff member to view their available services and book your appointment.</p>
+                <a href="{{ route('landing') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-500 hover:text-zinc-900 transition-colors mb-3">
+                    &larr; Back to home
+                </a>
+                <h1 class="text-2xl font-semibold text-zinc-900 mb-1">Book a Service</h1>
+                <p class="text-zinc-500 text-sm">Select a staff member to view their available services and book your appointment.</p>
             </div>
 
             @if($staffMembers && $staffMembers->count() > 0)
@@ -74,7 +77,7 @@
                                 <!-- Schedule Details (Expandable) -->
                                 @if(isset($staff['schedules']) && count($staff['schedules']) > 0)
                                     <div class="mb-3">
-                                        <button onclick="toggleSchedule({{ $staff['id'] }})" 
+                                        <button type="button" onclick="event.preventDefault(); event.stopPropagation(); toggleSchedule({{ $staff['id'] }})" 
                                                 class="flex items-center text-xs text-gray-500 hover:text-[var(--primary)] transition-colors">
                                             <i class="fas fa-calendar-alt mr-1"></i>
                                             <span id="schedule-toggle-text-{{ $staff['id'] }}">Show detailed schedule</span>

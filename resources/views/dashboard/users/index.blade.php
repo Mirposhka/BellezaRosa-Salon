@@ -364,11 +364,16 @@
                 }
             });
 
-            // Close modal when clicking outside
-            window.onclick = function(event) {
-                if (event.target.classList.contains('fixed')) {
+            // Auto-reopen Add User modal if validation failed
+            @if ($errors->any())
+                document.getElementById('addUserModal')?.classList.remove('hidden');
+            @endif
+
+            // Close only modal backdrop when clicking outside
+            window.addEventListener('click', function(event) {
+                if (event.target.matches('#addUserModal')) {
                     event.target.classList.add('hidden');
                 }
-            }
+            });
         </script>
     @endsection

@@ -59,7 +59,7 @@
             </div>
             
             <!-- Right Group: The Number -->
-            <p class="text-2xl font-bold {{ $lowStockCount > 0 ? 'text-black-600' : 'text-gray-900' }}">
+            <p class="text-2xl font-bold {{ $lowStockCount > 0 ? 'text-rose-600' : 'text-slate-900' }}">
                 {{ $lowStockCount }}
             </p>
         </div>
@@ -81,7 +81,7 @@
             </div>
             
             <!-- Right Group: The Number -->
-            <p class="text-2xl font-bold {{ $todayUpdates->count() > 0 ? 'text-black-600' : 'text-gray-900' }}">
+            <p class="text-2xl font-bold {{ $todayUpdates->count() > 0 ? 'text-emerald-600' : 'text-slate-900' }}">
                 {{ $todayUpdates->count() }}
             </p>
         </div>
@@ -186,7 +186,7 @@
                        value="{{ $selectedDate }}"
                        class="px-4 py-2 border border-gray-300 rounded-xl focus:ring-4 focus:ring-blue-200 focus:border-blue-600 outline-none"
                        max="{{ today()->toDateString() }}">
-                <div class="absolute right-3 top-1/2 transform -translate-y-1/2">
+                <div class="absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
                     <i class="fas fa-calendar-alt text-gray-400"></i>
                 </div>
             </div>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Appointment;
 use App\Models\AppointmentAddon;
 use App\Models\Customer;
+use App\Models\Notification;
 use App\Models\Service;
 use App\Models\Staff;
 use App\Models\Payment;
@@ -42,7 +43,7 @@ class AppointmentController extends Controller
                         ->where('end_datetime', '>=', $end);
                 });
             })
-            ->whereNotIn('status', ['cancelled', 'no_show']); // Ignore cancelled/no-show
+            ->whereNotIn('status', ['cancelled', 'no_show', 'failed']); // Ignore inactive slots
 
         if ($excludeAppointmentId) {
             $query->where('id', '!=', $excludeAppointmentId);
@@ -88,28 +89,28 @@ class AppointmentController extends Controller
             })
             ->whereNotIn('status', ['cancelled', 'failed', 'no_show'])
             ->orderBy('start_datetime', 'desc')
-            ->paginate(10);
+            ->paginate(10, ['*'], 'past_page');
 
         // Get cancelled appointments (cancelled status)
         $cancelledAppointments = $customer->appointments()
             ->with(['service', 'staff', 'addons'])
             ->where('status', 'cancelled')
             ->orderBy('start_datetime', 'desc')
-            ->paginate(10);
+            ->paginate(10, ['*'], 'cancelled_page');
 
         // Get failed appointments (failed status)
         $failedAppointments = $customer->appointments()
             ->with(['service', 'staff', 'addons'])
             ->where('status', 'failed')
             ->orderBy('start_datetime', 'desc')
-            ->paginate(10);
+            ->paginate(10, ['*'], 'failed_page');
 
         // Get no-show appointments (no_show status)
         $noShowAppointments = $customer->appointments()
             ->with(['service', 'staff', 'addons'])
             ->where('status', 'no_show')
             ->orderBy('start_datetime', 'desc')
-            ->paginate(10);
+            ->paginate(10, ['*'], 'noshow_page');
 
         return view('customer.appointments.index', compact(
             'upcomingAppointments',
@@ -187,8 +188,9 @@ class AppointmentController extends Controller
                     break;
                     
                 case 'last_month':
-                    $query->whereMonth('start_datetime', now()->subMonth()->month)
-                         ->whereYear('start_datetime', now()->subMonth()->year);
+                    $lastMonth = now()->subMonthNoOverflow();
+                    $query->whereMonth('start_datetime', $lastMonth->month)
+                         ->whereYear('start_datetime', $lastMonth->year);
                     break;
                     
                 case 'custom':
@@ -221,12 +223,16 @@ class AppointmentController extends Controller
         // Keep the query string in pagination links
         $appointments->appends(request()->query());
 
-        // Calculate statistics
-        $totalAppointments = Appointment::count();
-        $todayAppointments = Appointment::whereDate('start_datetime', today())->count();
+        // Calculate statistics (scoped for staff)
+        $statsBase = Appointment::query();
+        if ($user->isStaff() && $user->staff) {
+            $statsBase->where('staff_id', $user->staff->id);
+        }
+        $totalAppointments = (clone $statsBase)->count();
+        $todayAppointments = (clone $statsBase)->whereDate('start_datetime', today())->count();
 
         // Completed appointments this month
-        $completedThisMonth = Appointment::where('status', 'completed')
+        $completedThisMonth = (clone $statsBase)->where('status', 'completed')
             ->whereMonth('start_datetime', now()->month)
             ->whereYear('start_datetime', now()->year)
             ->count();
@@ -262,10 +268,11 @@ class AppointmentController extends Controller
 
     public function create()
     {
-        $customers = Customer::all();
+        $isCustomerRoute = request()->routeIs('customer.*');
+        $customers = $isCustomerRoute ? collect() : Customer::all();
         
         // For customer view, only show staff with active schedules
-        if (request()->routeIs('customer.*')) {
+        if ($isCustomerRoute) {
             $staff = Staff::with('user')
                 ->whereHas('schedules', function($query) {
                     $query->where('is_active', true);
@@ -361,6 +368,13 @@ class AppointmentController extends Controller
 
     public function edit(Appointment $appointment)
     {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        if ($user->isStaff() && (!$user->staff || $appointment->staff_id !== $user->staff->id)) {
+            abort(403, 'You can only edit your own appointments.');
+        }
+
+        $appointment->load(['customer', 'service', 'staff.user', 'addons']);
         $customers = Customer::all();
         $staff = Staff::with('user')->get();
         $services = Service::where('is_active', true)->with('category')->get();
@@ -379,8 +393,7 @@ class AppointmentController extends Controller
         $staff = Staff::findOrFail($staffId);
 
         $services = Service::whereHas('category', function ($query) use ($staff) {
-            $query->where('specialty', $staff->specialty)
-                ->orWhere('specialty', 'both');
+            $query->bySpecialty($staff->specialty);
         })
             ->where('is_active', true)
             ->with('category')
@@ -408,11 +421,22 @@ class AppointmentController extends Controller
             $startDatetime = $request->appointment_date . ' ' . $time;
         }
         
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        // Prevent customer IDOR: always bind customer bookings to the authenticated customer
+        if ($user->isCustomer()) {
+            if (!$user->customer) {
+                abort(403, 'Customer profile not found.');
+            }
+            $request->merge(['customer_id' => $user->customer->id]);
+        }
+
         $request->merge(['start_datetime' => $startDatetime]);
-        
+
         $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'service_id' => 'required|exists:services,id',
+            'service_level' => 'nullable|in:regular,premium',
             'staff_id' => 'required|exists:staff,id',
             'start_datetime' => 'required|date|after_or_equal:today',
         ]);
@@ -476,17 +500,54 @@ class AppointmentController extends Controller
             ]);
         }
 
-        // Check staff availability (proper overlap detection)
-        if (!$this->isStaffAvailable($request->staff_id, $request->start_datetime, $baseDuration)) {
-            return back()->withErrors([
-                'start_datetime' => 'Staff is not available for the selected time slot. Please choose another time.'
-            ]);
+        // Process addons BEFORE closing-time / schedule / overlap checks so full duration is enforced
+        $serviceLevel = $request->input('service_level', 'regular');
+        $addonTotal = 0;
+        $addonDurationTotal = 0;
+        $addons = [];
+        foreach ($request->all() as $key => $value) {
+            if (str_starts_with($key, 'addon_service_') && !empty($value)) {
+                $addonId = substr($key, 14);
+                $nameKey = "addon_name_{$addonId}";
+                $priceKey = "addon_price_{$addonId}";
+
+                if ($value === 'custom') {
+                    if ($request->has($nameKey) && $request->has($priceKey) &&
+                        is_numeric($request->input($priceKey)) && !empty($request->input($nameKey))) {
+                        $addonPrice = (float) $request->input($priceKey);
+                        $addonTotal += $addonPrice;
+                        $addons[] = [
+                            'service_id' => null,
+                            'name' => $request->input($nameKey),
+                            'price' => $addonPrice,
+                        ];
+                    }
+                } else {
+                    $addonService = Service::find($value);
+                    if ($addonService) {
+                        $addonPrice = $serviceLevel === 'premium'
+                            ? ($addonService->price_premium ?? $addonService->price_regular)
+                            : $addonService->price_regular;
+                        $addonTotal += (float) $addonPrice;
+                        $addonDurationTotal += $addonService->duration_minutes;
+                        $addons[] = [
+                            'service_id' => $addonService->id,
+                            'name' => $addonService->name,
+                            'price' => (float) $addonPrice,
+                        ];
+                    }
+                }
+            }
         }
 
-        // Calculate end time
-        $endDateTime = $startDateTime->copy()->addMinutes($baseDuration);
+        $basePrice = $serviceLevel === 'premium'
+            ? ($service->price_premium ?? $service->price_regular)
+            : $service->price_regular;
+        $totalAmount = (float) $basePrice + $addonTotal;
+        $totalDuration = $baseDuration + $addonDurationTotal;
+        $endDateTime = $startDateTime->copy()->addMinutes($totalDuration);
 
-        // Ensure appointment doesn't exceed closing time
+        // Ensure appointment (including addons) doesn't exceed closing time
         $closingTimeToday = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . $salonSettings->closing_time);
         if ($endDateTime->gt($closingTimeToday)) {
             return back()->withErrors([
@@ -496,99 +557,49 @@ class AppointmentController extends Controller
 
         // Validate staff schedule for the selected day
         $dayOfWeek = strtolower($startDateTime->format('l'));
-        $staffHasSchedule = StaffSchedule::where('staff_id', $request->staff_id)
-            ->where('day_of_week', $dayOfWeek)
-            ->where('is_active', true)
-            ->exists();
-
-        if (!$staffHasSchedule) {
-            return back()->withErrors([
-                'start_datetime' => 'This staff member has not set their availability for ' . ucfirst($dayOfWeek) . '. Please select another date or choose a different staff member.'
-            ]);
-        }
-
-        // Check if time slot is within staff's schedule
         $staffSchedules = StaffSchedule::where('staff_id', $request->staff_id)
             ->where('day_of_week', $dayOfWeek)
             ->where('is_active', true)
             ->get();
 
-        $isWithinSchedule = false;
+        if ($staffSchedules->isEmpty()) {
+            return back()->withErrors([
+                'start_datetime' => 'This staff member has not set their availability for ' . ucfirst($dayOfWeek) . '. Please select another date or choose a different staff member.'
+            ]);
+        }
+
+        $matchedSchedule = null;
         foreach ($staffSchedules as $schedule) {
-            $scheduleStartTime = $schedule->start_time instanceof Carbon 
-                ? $schedule->start_time->format('H:i:s')
-                : Carbon::parse($schedule->start_time)->format('H:i:s');
-            $scheduleEndTime = $schedule->end_time instanceof Carbon 
-                ? $schedule->end_time->format('H:i:s')
-                : Carbon::parse($schedule->end_time)->format('H:i:s');
-            
-            $scheduleStart = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . $scheduleStartTime);
-            $scheduleEnd = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . $scheduleEndTime);
-            
+            $scheduleStart = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . Carbon::parse($schedule->start_time)->format('H:i:s'));
+            $scheduleEnd = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . Carbon::parse($schedule->end_time)->format('H:i:s'));
+
             if ($startDateTime->gte($scheduleStart) && $endDateTime->lte($scheduleEnd)) {
-                $isWithinSchedule = true;
+                $matchedSchedule = [$schedule, $scheduleStart, $scheduleEnd];
                 break;
             }
         }
 
-        if (!$isWithinSchedule) {
+        if (!$matchedSchedule) {
             return back()->withErrors([
                 'start_datetime' => 'The selected time slot is not within the staff member\'s scheduled availability for this day.'
             ]);
         }
 
-        // Calculate total duration including addons
-        $addonTotal = 0;
-        $addonDurationTotal = 0;
-        
-        // Process addons
-        $addons = [];
-        foreach ($request->all() as $key => $value) {
-            if (str_starts_with($key, 'addon_service_') && !empty($value)) {
-                $addonId = substr($key, 14); // Remove 'addon_service_' prefix
-                $nameKey = "addon_name_{$addonId}";
-                $priceKey = "addon_price_{$addonId}";
-                
-                if ($value === 'custom') {
-                    // Custom addon - no duration impact
-                    if ($request->has($nameKey) && $request->has($priceKey) && 
-                        is_numeric($request->input($priceKey)) && !empty($request->input($nameKey))) {
-                        $addonPrice = (float) $request->input($priceKey);
-                        $addonTotal += $addonPrice;
-                        
-                        $addons[] = [
-                            'service_id' => null,
-                            'name' => $request->input($nameKey),
-                            'price' => $addonPrice,
-                        ];
-                    }
-                } else {
-                    // Service-based addon - includes duration
-                    $addonService = Service::find($value);
-                    if ($addonService) {
-                        $addonPrice = $addonService->price_premium ?? $addonService->price_regular;
-                        $addonTotal += $addonPrice;
-                        $addonDurationTotal += $addonService->duration_minutes;
-                        
-                        $addons[] = [
-                            'service_id' => $addonService->id,
-                            'name' => $addonService->name,
-                            'price' => $addonPrice,
-                        ];
-                    }
-                }
+        // Enforce schedule max_appointments if set
+        [$scheduleObj, $schedStart, $schedEnd] = $matchedSchedule;
+        if ($scheduleObj->max_appointments !== null) {
+            $bookedInSchedule = Appointment::where('staff_id', $request->staff_id)
+                ->whereDate('start_datetime', $startDateTime->toDateString())
+                ->whereNotIn('status', ['cancelled', 'no_show', 'failed'])
+                ->where('start_datetime', '<', $schedEnd)
+                ->where('end_datetime', '>', $schedStart)
+                ->count();
+            if ($bookedInSchedule >= $scheduleObj->max_appointments) {
+                return back()->withErrors([
+                    'start_datetime' => 'This staff member has reached their maximum appointments for this schedule block.'
+                ]);
             }
         }
-        
-        // Calculate base price based on service level
-        $serviceLevel = $request->service_level ?? 'regular';
-        $basePrice = $serviceLevel === 'premium' 
-            ? ($service->price_premium ?? $service->price_regular)
-            : $service->price_regular;
-        
-        $totalAmount = $basePrice + $addonTotal;
-        $totalDuration = $baseDuration + $addonDurationTotal;
-        $endDateTime = Carbon::parse($request->start_datetime)->addMinutes($totalDuration);
 
         // Create appointment within a database transaction
         try {
@@ -652,29 +663,40 @@ class AppointmentController extends Controller
 
     public function update(Request $request, Appointment $appointment)
     {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        if ($user->isStaff() && (!$user->staff || $appointment->staff_id !== $user->staff->id)) {
+            abort(403, 'You can only update your own appointments.');
+        }
+
         $request->validate([
             'customer_id' => 'required|exists:customers,id',
             'service_id' => 'required|exists:services,id',
+            'service_level' => 'nullable|in:regular,premium',
             'staff_id' => 'required|exists:staff,id',
             'start_datetime' => 'required|date|after_or_equal:today',
+            'notes' => 'nullable|string|max:1000',
         ]);
 
         $service = Service::findOrFail($request->service_id);
         $baseDuration = $service->duration_minutes;
 
-        // Minimum duration check (30 minutes)
         if ($baseDuration < 30) {
             return back()->withErrors([
                 'service_id' => 'Service duration must be at least 30 minutes.'
             ]);
         }
 
-        // Get salon settings for business hours validation
+        // Preserve existing addons' duration and price
+        $appointment->load('addons.service');
+        $addonDuration = $appointment->addons->sum(fn ($a) => $a->service?->duration_minutes ?? 0);
+        $addonTotal = (float) $appointment->addons->sum('price');
+        $totalDuration = $baseDuration + $addonDuration;
+
         $salonSettings = SalonSetting::getSettings();
         $startDateTime = Carbon::parse($request->start_datetime);
         $startTime = $startDateTime->format('H:i:s');
 
-        // Validate business hours
         if ($startTime < $salonSettings->opening_time || $startTime > $salonSettings->closing_time) {
             return back()->withErrors([
                 'start_datetime' => 'Appointments must be within business hours: ' .
@@ -683,15 +705,7 @@ class AppointmentController extends Controller
             ]);
         }
 
-        // Check staff availability, excluding current appointment itself
-        if (!$this->isStaffAvailable($request->staff_id, $request->start_datetime, $baseDuration, $appointment->id)) {
-            return back()->withErrors([
-                'start_datetime' => 'Staff is not available for selected time slot. Please choose another time.'
-            ]);
-        }
-
-        // Calculate end time and ensure it doesn't exceed closing time
-        $endDateTime = $startDateTime->copy()->addMinutes($baseDuration);
+        $endDateTime = $startDateTime->copy()->addMinutes($totalDuration);
         $closingTimeToday = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . $salonSettings->closing_time);
         if ($endDateTime->gt($closingTimeToday)) {
             return back()->withErrors([
@@ -699,7 +713,6 @@ class AppointmentController extends Controller
             ]);
         }
 
-        // Validate max days ahead
         $maxDate = now()->addDays($salonSettings->max_days_book_ahead);
         if ($startDateTime->gt($maxDate)) {
             return back()->withErrors([
@@ -707,37 +720,22 @@ class AppointmentController extends Controller
             ]);
         }
 
-        // Validate staff schedule for the selected day
         $dayOfWeek = strtolower($startDateTime->format('l'));
-        $staffHasSchedule = StaffSchedule::where('staff_id', $request->staff_id)
-            ->where('day_of_week', $dayOfWeek)
-            ->where('is_active', true)
-            ->exists();
-
-        if (!$staffHasSchedule) {
-            return back()->withErrors([
-                'start_datetime' => 'This staff member has not set their availability for ' . ucfirst($dayOfWeek) . '. Please select another date or choose a different staff member.'
-            ]);
-        }
-
-        // Check if time slot is within staff's schedule
         $staffSchedules = StaffSchedule::where('staff_id', $request->staff_id)
             ->where('day_of_week', $dayOfWeek)
             ->where('is_active', true)
             ->get();
 
+        if ($staffSchedules->isEmpty()) {
+            return back()->withErrors([
+                'start_datetime' => 'This staff member has not set their availability for ' . ucfirst($dayOfWeek) . '.'
+            ]);
+        }
+
         $isWithinSchedule = false;
         foreach ($staffSchedules as $schedule) {
-            $scheduleStartTime = $schedule->start_time instanceof Carbon 
-                ? $schedule->start_time->format('H:i:s')
-                : Carbon::parse($schedule->start_time)->format('H:i:s');
-            $scheduleEndTime = $schedule->end_time instanceof Carbon 
-                ? $schedule->end_time->format('H:i:s')
-                : Carbon::parse($schedule->end_time)->format('H:i:s');
-            
-            $scheduleStart = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . $scheduleStartTime);
-            $scheduleEnd = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . $scheduleEndTime);
-            
+            $scheduleStart = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . Carbon::parse($schedule->start_time)->format('H:i:s'));
+            $scheduleEnd = Carbon::parse($startDateTime->format('Y-m-d') . ' ' . Carbon::parse($schedule->end_time)->format('H:i:s'));
             if ($startDateTime->gte($scheduleStart) && $endDateTime->lte($scheduleEnd)) {
                 $isWithinSchedule = true;
                 break;
@@ -750,14 +748,35 @@ class AppointmentController extends Controller
             ]);
         }
 
-        $appointment->update([
-            'customer_id' => $request->customer_id,
-            'service_id' => $request->service_id,
-            'staff_id' => $request->staff_id,
-            'start_datetime' => $request->start_datetime,
-            'end_datetime' => $endDateTime,
-            'total_amount' => $service->price_premium ?? $service->price_regular,
-        ]);
+        $serviceLevel = $request->input('service_level', $appointment->service_level ?? 'regular');
+        $basePrice = $serviceLevel === 'premium'
+            ? ($service->price_premium ?? $service->price_regular)
+            : $service->price_regular;
+
+        $updated = DB::transaction(function () use ($request, $appointment, $totalDuration, $endDateTime, $serviceLevel, $basePrice, $addonTotal) {
+            if (!$this->isStaffAvailable($request->staff_id, $request->start_datetime, $totalDuration, $appointment->id)) {
+                return false;
+            }
+
+            $appointment->update([
+                'customer_id' => $request->customer_id,
+                'service_id' => $request->service_id,
+                'service_level' => $serviceLevel,
+                'staff_id' => $request->staff_id,
+                'start_datetime' => $request->start_datetime,
+                'end_datetime' => $endDateTime,
+                'total_amount' => (float) $basePrice + $addonTotal,
+                'notes' => $request->has('notes') ? $request->notes : $appointment->notes,
+            ]);
+
+            return true;
+        });
+
+        if (!$updated) {
+            return back()->withErrors([
+                'start_datetime' => 'Staff is not available for selected time slot. Please choose another time.'
+            ]);
+        }
 
         return redirect()->route('dashboard.appointments.index')
             ->with('success', 'Appointment updated successfully!');
@@ -846,7 +865,7 @@ class AppointmentController extends Controller
             // Get existing appointments for the selected staff and date
             $appointments = Appointment::where('staff_id', $staffId)
                 ->whereDate('start_datetime', $selectedDate)
-                ->whereNotIn('status', ['cancelled', 'no_show'])
+                ->whereNotIn('status', ['cancelled', 'no_show', 'failed'])
                 ->get(['start_datetime', 'end_datetime']);
             
             $timeSlots = [];
@@ -879,7 +898,7 @@ class AppointmentController extends Controller
                     if ($schedule->max_appointments !== null) {
                         $appointmentsInSchedule = Appointment::where('staff_id', $staffId)
                             ->whereDate('start_datetime', $selectedDate)
-                            ->whereNotIn('status', ['cancelled', 'no_show'])
+                            ->whereNotIn('status', ['cancelled', 'no_show', 'failed'])
                             ->where(function ($q) use ($scheduleStart, $scheduleEnd) {
                                 $q->whereBetween('start_datetime', [$scheduleStart, $scheduleEnd->copy()->subMinute()])
                                     ->orWhereBetween('end_datetime', [$scheduleStart->copy()->addMinute(), $scheduleEnd])
@@ -1019,7 +1038,13 @@ class AppointmentController extends Controller
         try {
             DB::beginTransaction();
             
-            $appointment->update(['status' => $newStatus]);
+            $updatePayload = ['status' => $newStatus];
+            if (in_array($newStatus, ['cancelled', 'failed'], true)) {
+                $updatePayload['cancellation_reason'] = $request->input('cancellation_reason') ?: null;
+                $updatePayload['cancelled_by'] = $user->id;
+                $updatePayload['cancelled_at'] = now();
+            }
+            $appointment->update($updatePayload);
             
             DB::commit();
         } catch (\Exception $e) {
@@ -1052,7 +1077,18 @@ class AppointmentController extends Controller
             
             $message = $statusMessages[$newStatus] ?? 'Your appointment status has been updated.';
             
-            // Send notification using the AppointmentStatusUpdated notification class
+            // Write in-app notification + send mail if customer has email
+            Notification::createNotification(
+                $customerUser->id,
+                'appointment_status_update',
+                [
+                    'appointment_id' => $appointment->id,
+                    'status' => $newStatus,
+                    'message' => $message,
+                    'icon' => 'fa-calendar-check',
+                    'url' => route('customer.appointments.show', $appointment->id),
+                ]
+            );
             $customerUser->notify(new AppointmentStatusUpdated($appointment, $newStatus, $message));
         }
 
@@ -1061,6 +1097,12 @@ class AppointmentController extends Controller
     // Add these methods to AppointmentController.php
     public function showCancelForm(Appointment $appointment)
     {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        if ($user->isStaff() && (!$user->staff || $appointment->staff_id !== $user->staff->id)) {
+            abort(403, 'You can only cancel your own appointments.');
+        }
+
         return view('dashboard.appointments.cancel', compact('appointment'));
     }
 
@@ -1086,53 +1128,66 @@ class AppointmentController extends Controller
 
     public function cancel(Request $request, Appointment $appointment)
     {
-        // For customer cancellations, make reason optional and default status to cancelled
-        if (request()->routeIs('customer.*')) {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+        $isCustomerRoute = request()->routeIs('customer.*') || $user->isCustomer();
+
+        // Ownership and state guards
+        if ($isCustomerRoute) {
+            if (!$user->customer || $appointment->customer_id !== $user->customer->id) {
+                abort(403, 'You can only cancel your own appointments.');
+            }
+            if (!in_array($appointment->status, ['scheduled', 'confirmed'], true) || !$appointment->start_datetime->isFuture()) {
+                return back()->with('error', 'This appointment cannot be cancelled.');
+            }
+            $cutoffHours = (int) (SalonSetting::getSettings()->cancel_cutoff_hours ?? 2);
+            if (now()->diffInHours($appointment->start_datetime, false) < $cutoffHours) {
+                return back()->with('error', "Appointments must be cancelled at least {$cutoffHours} hours in advance.");
+            }
+        } elseif ($user->isStaff() && (!$user->staff || $appointment->staff_id !== $user->staff->id)) {
+            abort(403, 'You can only cancel your own appointments.');
+        }
+
+        if (in_array($appointment->status, ['completed', 'cancelled', 'failed'], true)) {
+            return back()->with('error', 'This appointment can no longer be cancelled.');
+        }
+
+        if ($isCustomerRoute) {
             $request->validate([
                 'cancellation_reason' => 'nullable|string|max:500',
-                'status' => 'nullable|in:cancelled,failed'
             ]);
-            
-            $cancellationReason = $request->cancellation_reason ?? 'Cancelled by customer';
-            $status = $request->status ?? 'cancelled';
+            $cancellationReason = $request->cancellation_reason ?: 'Cancelled by customer';
+            $status = 'cancelled';
         } else {
-            // For admin/staff cancellations, require reason
+            $maxRefund = $appointment->payment ? (float) $appointment->payment->amount : 0;
             $request->validate([
                 'cancellation_reason' => 'required|string|max:500',
                 'status' => 'required|in:cancelled,failed',
-                'refund_amount' => 'nullable|numeric|min:0',
-                'refund_method' => 'nullable|in:cash,gcash,bank_transfer'
+                'refund_amount' => "nullable|numeric|min:0|max:{$maxRefund}",
+                'refund_method' => 'required_if:refund_amount,>0|nullable|in:cash,gcash,bank_transfer,online',
             ]);
-            
             $cancellationReason = $request->cancellation_reason;
             $status = $request->status;
         }
 
-        // Use the helper method from the model
-        /** @var \App\Models\User $user */
-        $user = Auth::user();
-        if ($status === 'cancelled') {
-            $appointment->cancel($cancellationReason, $user);
-        } else {
-            $appointment->markAsFailed($cancellationReason);
-        }
+        DB::transaction(function () use ($request, $appointment, $user, $isCustomerRoute, $status, $cancellationReason) {
+            if ($status === 'cancelled') {
+                $appointment->cancel($cancellationReason, $user);
+            } else {
+                $appointment->markAsFailed($cancellationReason);
+            }
 
-        // Handle refund if applicable (only for admin/staff)
-        if (!$request->routeIs('customer.*') && $request->has('refund_amount') && $request->refund_amount > 0 && $appointment->payment) {
-            // Create refund record
-            Payment::create([
-                'appointment_id' => $appointment->id,
-                'customer_id' => $appointment->customer_id,
-                'amount' => -$request->refund_amount,
-                'method' => $request->refund_method,
-                'status' => 'refunded',
-                'notes' => "Refund for {$status} appointment: " . $cancellationReason,
-                'paid_at' => now()
-            ]);
-        }
+            if (!$isCustomerRoute && (float) $request->input('refund_amount', 0) > 0 && $appointment->payment) {
+                $appointment->payment->update([
+                    'status' => 'refunded',
+                    'method' => $request->input('refund_method') ?: $appointment->payment->method,
+                    'notes' => trim(($appointment->payment->notes ? $appointment->payment->notes . "\n" : '')
+                        . "Refunded ₱" . number_format((float) $request->refund_amount, 2) . " for {$status} appointment: {$cancellationReason}"),
+                ]);
+            }
+        });
 
-        // Redirect based on route
-        if (request()->routeIs('customer.*')) {
+        if ($isCustomerRoute) {
             return redirect()->route('customer.appointments.index')
                 ->with('success', 'Appointment has been cancelled successfully.');
         }

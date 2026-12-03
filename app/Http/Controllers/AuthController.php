@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules;
 
@@ -68,25 +69,40 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $request->validate([
-            'full_name' => 'required|string|max:100',
-            'username'  => 'required|string|max:50|unique:users',
-            'phone'     => 'required|string|max:20|unique:users',
-            'email'     => 'nullable|email|unique:users',
-            'password'  => ['required', 'confirmed', Rules\Password::defaults()],
+            'full_name'  => 'required|string|max:100',
+            'username'   => 'required|string|max:50|unique:users,username',
+            'phone'      => 'required|string|max:20|unique:users,phone|unique:customers,phone',
+            'email'      => 'nullable|email|unique:users,email',
+            'gender'     => 'nullable|in:male,female,other,prefer_not_to_say',
+            'birth_date' => 'nullable|date|before:today',
+            'password'   => ['required', 'confirmed', Rules\Password::defaults()],
         ]);
 
-        $user = User::create([
-            'full_name' => $request->full_name,
-            'username'  => $request->username,
-            'phone'     => $request->phone,
-            'email'     => $request->email,
-            'password'  => Hash::make($request->password),
-            'role'      => 'customer', // default
-        ]);
+        $gender = in_array($request->gender, ['male', 'female', 'other'], true) ? $request->gender : 'other';
+
+        $user = DB::transaction(function () use ($request, $gender) {
+            $user = User::create([
+                'full_name' => $request->full_name,
+                'username'  => $request->username,
+                'phone'     => $request->phone,
+                'email'     => $request->email,
+                'gender'    => $gender,
+                'password'  => Hash::make($request->password),
+                'role'      => 'customer',
+            ]);
+
+            if ($user->customer) {
+                $user->customer->update([
+                    'gender'     => $gender,
+                    'birth_date' => $request->birth_date ?: null,
+                ]);
+            }
+
+            return $user;
+        });
 
         Auth::login($user);
 
-        // Redirect customers to their dashboard, others to home
         if ($user->role === 'customer') {
             return redirect()->route('customer.dashboard')->with('success', 'Welcome! Your account has been created.');
         }

@@ -55,18 +55,12 @@ class StaffScheduleController extends Controller
             'max_appointments' => 'nullable|integer|min:1',
         ]);
 
-        // Check for overlapping time slots on the same day
+        // Strict overlap check: start < new_end AND end > new_start (allows adjacent shifts)
         $overlapping = StaffSchedule::where('staff_id', $staff->id)
             ->where('day_of_week', $request->day_of_week)
             ->where('is_active', true)
-            ->where(function ($query) use ($request) {
-                $query->whereBetween('start_time', [$request->start_time, $request->end_time])
-                    ->orWhereBetween('end_time', [$request->start_time, $request->end_time])
-                    ->orWhere(function ($q) use ($request) {
-                        $q->where('start_time', '<=', $request->start_time)
-                            ->where('end_time', '>=', $request->end_time);
-                    });
-            })
+            ->where('start_time', '<', $request->end_time)
+            ->where('end_time', '>', $request->start_time)
             ->exists();
 
         if ($overlapping) {
@@ -110,19 +104,13 @@ class StaffScheduleController extends Controller
             'max_appointments' => 'nullable|integer|min:1',
         ]);
 
-        // Check for overlapping time slots (excluding current schedule)
+        // Strict overlap check excluding current schedule
         $overlapping = StaffSchedule::where('staff_id', $staff->id)
             ->where('day_of_week', $request->day_of_week)
             ->where('is_active', true)
             ->where('id', '!=', $schedule->id)
-            ->where(function ($query) use ($request) {
-                $query->whereBetween('start_time', [$request->start_time, $request->end_time])
-                    ->orWhereBetween('end_time', [$request->start_time, $request->end_time])
-                    ->orWhere(function ($q) use ($request) {
-                        $q->where('start_time', '<=', $request->start_time)
-                            ->where('end_time', '>=', $request->end_time);
-                    });
-            })
+            ->where('start_time', '<', $request->end_time)
+            ->where('end_time', '>', $request->start_time)
             ->exists();
 
         if ($overlapping) {

@@ -11,11 +11,6 @@ class ServiceSeeder extends Seeder
 {
     public function run(): void
     {
-        // Allow deleting services that existing appointments reference
-        Schema::disableForeignKeyConstraints();
-        Service::query()->delete();
-        Schema::enableForeignKeyConstraints();
-
         // Get categories
         $hairCategory = ServiceCategory::where('name', 'Hair Services')->first();
         $nailCategory = ServiceCategory::where('name', 'Nail Services')->first();
@@ -235,7 +230,7 @@ class ServiceSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'category_id' => $nailCategory->id,
+                'category_id' => $spaCategory->id,
                 'name' => 'Foot Spa',
                 'duration_minutes' => 45, // 30 to 60 minutes (average 45 minutes)
                 'price_regular' => 300.00,
@@ -245,7 +240,7 @@ class ServiceSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'category_id' => $nailCategory->id,
+                'category_id' => $spaCategory->id,
                 'name' => 'Hand Spa',
                 'duration_minutes' => 45, // 30 to 60 minutes (average 45 minutes)
                 'price_regular' => 200.00,
@@ -278,9 +273,12 @@ class ServiceSeeder extends Seeder
             ],
         ];
 
-        // Insert all services
+        // Upsert services safely without orphaning existing appointments
         foreach ($services as $service) {
-            Service::create($service);
+            Service::updateOrCreate(
+                ['name' => $service['name']],
+                $service
+            );
         }
     }
 }

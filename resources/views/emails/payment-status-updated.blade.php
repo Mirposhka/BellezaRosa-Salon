@@ -93,28 +93,13 @@
             </div>
         @endif
 
-        <!-- Action Buttons -->
         <div class="mt-8 text-center">
-            @component('mail::button', ['url' => route('dashboard.appointments.show', $appointment)])
+            @component('mail::button', ['url' => $appointmentUrl ?? route('customer.appointments.show', $appointment->id)])
                 View Appointment
             @endcomponent
-            
-            <div class="mt-4">
-                @component('mail::button', ['url' => route('dashboard.payments.show', $payment), 'color' => 'gray'])
-                    View Payment Details
-                @endcomponent
-            </div>
-            
-            @if($payment->status === 'failed')
-                <div class="mt-4">
-                    @component('mail::button', ['url' => route('dashboard.payments.retry', $payment->id), 'color' => 'red'])
-                        Retry Payment
-                    @endcomponent
-                </div>
-            @endif
-            
+
             <p class="mt-4 text-sm text-gray-500">
-                Having trouble with your payment? <a href="mailto:{{ config('mail.support_email') }}" class="text-blue-600 hover:text-blue-800">Contact our support team</a>.
+                Having trouble with your payment? <a href="mailto:{{ config('mail.from.address') }}" class="text-blue-600 hover:text-blue-800">Contact our support team</a>.
             </p>
         </div>
     </div>
@@ -130,8 +115,7 @@
 
     @slot('footer')
         @component('mail::footer')
-            © {{ date('Y') }} {{ config('app.name') }}. All rights reserved.<br>
-            [Contact Support](mailto:support@example.com)
+            © {{ date('Y') }} {{ config('app.name') }}. All rights reserved.
         @endcomponent
     @endslot
 @endcomponent

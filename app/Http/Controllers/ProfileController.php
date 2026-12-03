@@ -20,8 +20,8 @@ class ProfileController extends Controller
     {
         $user = $request->user()->load(['customer', 'staff']);
         
-        // Check if this is a customer route - use customer profile view with layouts.app
-        if (request()->routeIs('customer.*')) {
+        // Customers use the customer profile view with layouts.app
+        if ($user->isCustomer()) {
             return view('customer.profile.edit', [
                 'user' => $user,
                 'customer' => $user->customer,
@@ -95,7 +95,7 @@ class ProfileController extends Controller
             return Redirect::route('customer.profile.edit')->with('status', 'profile-updated');
         }
 
-        if (request()->routeIs('staff.*')) {
+        if ($user->isStaff()) {
             return Redirect::route('staff.profile.edit')->with('status', 'profile-updated');
         }
 
@@ -112,6 +112,12 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        if ($user->isStaff() && $user->staff && $user->staff->appointments()->exists()) {
+            return back()->withErrors([
+                'password' => 'Cannot delete a staff account with existing appointments. Please contact an administrator to deactivate it.',
+            ], 'userDeletion');
+        }
 
         Auth::logout();
 

@@ -8,11 +8,6 @@ use Illuminate\Support\Facades\Auth;
 
 class NotificationController extends Controller
 {
-    /**
-     * Get the authenticated user.
-     *
-     * @return User
-     */
     private function user(): User
     {
         /** @var User $user */
@@ -20,77 +15,67 @@ class NotificationController extends Controller
         return $user;
     }
 
-    /**
-     * Display a listing of the notifications.
-     */
     public function index()
     {
         $user = $this->user();
-        $notifications = $user->notifications()->paginate(20);
+        $notifications = $user->notifications()->orderByDesc('created_at')->paginate(20);
 
-        // Mark all notifications as read when viewing the full list
-        $user->unreadNotifications()->get()->each(function ($notification) {
-            $notification->markAsRead();
-        });
+        $user->unreadNotifications()->update([
+            'is_read' => true,
+            'read_at' => now(),
+        ]);
 
         return view('notifications.index', compact('notifications'));
     }
 
-    /**
-     * Mark a single notification as read.
-     */
     public function markAsRead($notificationId)
     {
         $notification = $this->user()->notifications()->find($notificationId);
-        
+
         if ($notification && $notification->unread()) {
             $notification->markAsRead();
         }
 
         return response()->json([
             'success' => true,
-            'unread_count' => $this->user()->unreadNotifications()->count()
+            'unread_count' => $this->user()->unreadNotifications()->count(),
         ]);
     }
 
-    /**
-     * Mark all notifications as read.
-     */
-    public function markAllRead()
+    public function markAllRead(Request $request)
     {
-        // Get all unread notifications and mark each as read
-        $this->user()->unreadNotifications()->get()->each(function ($notification) {
-            $notification->markAsRead();
-        });
-
-        return response()->json([
-            'success' => true,
-            'unread_count' => 0
+        $this->user()->unreadNotifications()->update([
+            'is_read' => true,
+            'read_at' => now(),
         ]);
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'unread_count' => 0,
+            ]);
+        }
+
+        return back()->with('success', 'All notifications marked as read.');
     }
 
-    /**
-     * Get unread notifications count.
-     */
     public function unreadCount()
     {
         return response()->json([
-            'unread_count' => $this->user()->unreadNotifications()->count()
+            'unread_count' => $this->user()->unreadNotifications()->count(),
         ]);
     }
 
-    /**
-     * Get latest notifications.
-     */
     public function latest()
     {
-        $notifications = $this->user()->notifications()->take(10)->get();
+        $user = $this->user();
+        $notifications = $user->notifications()->orderByDesc('created_at')->take(10)->get();
 
         return response()->json([
             'html' => view('partials.notifications.list', [
-                'notifications' => $notifications
+                'notifications' => $notifications,
             ])->render(),
-            'unread_count' => $notifications->where('read_at', null)->count()
+            'unread_count' => $user->unreadNotifications()->count(),
         ]);
     }
 }

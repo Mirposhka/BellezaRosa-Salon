@@ -1,12 +1,5 @@
 @extends('layouts.dashboard')
 
-@if (auth()->check() && auth()->user()->isStaff())
-    @php
-        header('Location: ' . route('staff.dashboard'));
-        exit;
-    @endphp
-@endif
-
 @php
 function getStatusPillClass($status) {
     $classes = [
@@ -24,24 +17,13 @@ function getStatusPillClass($status) {
 @section('title', 'Dashboard - Belleza Rosa')
 
 @section('content')
-<div class="min-h-screen bg-gray-50">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="space-y-6">
+    <div>
         <!-- Header with Date Filter -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
             <div>
-                <h1 class="text-3xl font-bold text-gray-900 flex items-center gap-3">
-                    <span class="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Dashboard</span>
-                    <span class="text-sm font-normal text-gray-500 bg-blue-50 px-3 py-1 rounded-full">
-                        {{ now()->format('l, F j, Y') }}
-                    </span>
-                </h1>
-                <p class="text-gray-600 mt-2 flex items-center gap-2">
-                    <span class="relative flex h-2 w-2">
-                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                        <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-                    </span>
-                    Welcome back, {{ auth()->user()->full_name }}! Here's what's happening with your salon today.
-                </p>
+                <h1 class="text-2xl font-semibold text-zinc-900">Overview</h1>
+                <p class="text-sm text-zinc-500 mt-0.5">Appointments, revenue, and team activity.</p>
             </div>
             
         <!-- Date Filter -->
@@ -95,106 +77,55 @@ function getStatusPillClass($status) {
                 </button>
             </div>
                 
-                <button id="mainApplyButton" onclick="applyDateFilter()" class="h-11 px-6 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-xl hover:from-blue-700 hover:to-purple-700 transition-all duration-200 font-medium shadow-sm hover:shadow-md inline-flex items-center justify-center whitespace-nowrap">
-                    <i class="fas fa-filter mr-2"></i> Apply Filter
+                <button id="mainApplyButton" onclick="applyDateFilter()" class="h-11 px-4 bg-zinc-900 hover:bg-zinc-800 text-white rounded-lg transition-colors text-sm font-medium inline-flex items-center justify-center whitespace-nowrap">
+                    Apply
                 </button>
             </div>
         </div>
 
-        <!-- Statistics Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-            <!-- Appointments Card -->
-            <div onclick="viewAppointments()" class="group bg-white rounded-2xl shadow-lg border border-gray-100 p-6 hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:-translate-y-1">
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div onclick="viewAppointments()" class="bg-white rounded-xl border border-zinc-200 p-5 hover:border-zinc-300 transition-colors cursor-pointer">
                 <div class="flex items-center justify-between">
-                    <div class="flex-1">
-                        <p id="appointmentsLabel" class="text-sm font-semibold text-gray-600 uppercase tracking-wide">Today's Appointments</p>
-                        <p id="appointmentsCount" class="text-3xl font-bold text-gray-900 mt-2 group-hover:text-blue-600 transition-colors">{{ $stats['appointments_count'] ?? 0 }}</p>
-                        <div class="mt-2 text-xs text-gray-500">
-                            <span class="inline-flex items-center gap-1">
-                                <i class="fas fa-arrow-up text-green-500"></i>
-                                Active today
-                            </span>
-                        </div>
-                    </div>
-                    <div class="bg-gradient-to-br from-blue-500 to-blue-600 p-4 rounded-2xl group-hover:scale-110 transition-transform duration-300">
-                        <i class="fas fa-calendar-check text-white text-2xl"></i>
-                    </div>
+                    <p id="appointmentsLabel" class="text-xs font-medium text-zinc-500">Today's Appointments</p>
+                    <i class="fas fa-calendar-check text-zinc-400 text-sm"></i>
                 </div>
+                <p id="appointmentsCount" class="text-2xl font-semibold text-zinc-900 tabular-nums mt-2">{{ $stats['appointments_count'] ?? 0 }}</p>
             </div>
 
-            <!-- Customers Card -->
-            <div onclick="viewCustomerServices()" class="group bg-white rounded-2xl shadow-lg border border-gray-100 p-6 hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:-translate-y-1">
+            <div onclick="viewCustomerServices()" class="bg-white rounded-xl border border-zinc-200 p-5 hover:border-zinc-300 transition-colors cursor-pointer">
                 <div class="flex items-center justify-between">
-                    <div class="flex-1">
-                        <p id="customersLabel" class="text-sm font-semibold text-gray-600 uppercase tracking-wide">Today's Total Customers</p>
-                        <p id="totalCustomers" class="text-3xl font-bold text-gray-900 mt-2 group-hover:text-green-600 transition-colors">{{ $stats['customers_count'] ?? 0 }}</p>
-                        <div class="mt-2 text-xs text-gray-500">
-                            <span class="inline-flex items-center gap-1">
-                                <i class="fas fa-users text-green-500"></i>
-                                Unique visitors
-                            </span>
-                        </div>
-                    </div>
-                    <div class="bg-gradient-to-br from-green-500 to-emerald-600 p-4 rounded-2xl group-hover:scale-110 transition-transform duration-300">
-                        <i class="fas fa-users text-white text-2xl"></i>
-                    </div>
+                    <p id="customersLabel" class="text-xs font-medium text-zinc-500">Today's Customers</p>
+                    <i class="fas fa-users text-zinc-400 text-sm"></i>
                 </div>
+                <p id="totalCustomers" class="text-2xl font-semibold text-zinc-900 tabular-nums mt-2">{{ $stats['customers_count'] ?? 0 }}</p>
             </div>
 
-            <!-- Revenue Card -->
-            <div onclick="viewRevenue()" class="group bg-white rounded-2xl shadow-lg border border-gray-100 p-6 hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:-translate-y-1">
+            <div onclick="viewRevenue()" class="bg-white rounded-xl border border-zinc-200 p-5 hover:border-zinc-300 transition-colors cursor-pointer">
                 <div class="flex items-center justify-between">
-                    <div class="flex-1">
-                        <p id="revenueLabel" class="text-sm font-semibold text-gray-600 uppercase tracking-wide">Today's Revenue</p>
-                        <p id="revenueAmount" class="text-3xl font-bold text-gray-900 mt-2 group-hover:text-purple-600 transition-colors">₱{{ number_format($stats['revenue'] ?? 0, 2) }}</p>
-                        <div class="mt-2 text-xs text-gray-500">
-                            <span class="inline-flex items-center gap-1">
-                                <i class="fas fa-chart-line text-purple-500"></i>
-                                Completed services
-                            </span>
-                        </div>
-                    </div>
-                    <div class="bg-gradient-to-br from-purple-500 to-pink-600 p-4 rounded-2xl group-hover:scale-110 transition-transform duration-300">
-                        <i class="fas fa-peso-sign text-white text-2xl"></i>
-                    </div>
+                    <p id="revenueLabel" class="text-xs font-medium text-zinc-500">Today's Revenue</p>
+                    <i class="fas fa-peso-sign text-zinc-400 text-sm"></i>
                 </div>
+                <p id="revenueAmount" class="text-2xl font-semibold text-zinc-900 tabular-nums mt-2">₱{{ number_format($stats['revenue'] ?? 0, 2) }}</p>
             </div>
 
-            <!-- Staff Card -->
-            <div onclick="viewStaff()" class="group bg-white rounded-2xl shadow-lg border border-gray-100 p-6 hover:shadow-xl transition-all duration-300 cursor-pointer transform hover:-translate-y-1">
+            <div onclick="viewStaff()" class="bg-white rounded-xl border border-zinc-200 p-5 hover:border-zinc-300 transition-colors cursor-pointer">
                 <div class="flex items-center justify-between">
-                    <div class="flex-1">
-                        <p class="text-sm font-semibold text-gray-600 uppercase tracking-wide">Total Staff</p>
-                        <p id="totalStaff" class="text-3xl font-bold text-gray-900 mt-2 group-hover:text-orange-600 transition-colors">{{ $stats['total_staff'] ?? 0 }}</p>
-                        <div class="mt-2 text-xs text-gray-500">
-                            <span class="inline-flex items-center gap-1">
-                                <i class="fas fa-user-tie text-orange-500"></i>
-                                Active members
-                            </span>
-                        </div>
-                    </div>
-                    <div class="bg-gradient-to-br from-orange-500 to-red-600 p-4 rounded-2xl group-hover:scale-110 transition-transform duration-300">
-                        <i class="fas fa-user-tie text-white text-2xl"></i>
-                    </div>
+                    <p class="text-xs font-medium text-zinc-500">Active Staff</p>
+                    <i class="fas fa-user-tie text-zinc-400 text-sm"></i>
                 </div>
+                <p id="totalStaff" class="text-2xl font-semibold text-zinc-900 tabular-nums mt-2">{{ $stats['total_staff'] ?? 0 }}</p>
             </div>
         </div>
 
         <!-- Recent Appointments -->
-        <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6 mb-8">
-            <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-bold text-gray-900 flex items-center gap-2">
-                    <div class="bg-blue-100 p-2 rounded-lg">
-                        <i class="fas fa-calendar-alt text-blue-600"></i>
-                    </div>
-                    Recent Appointments
-                </h2>
-                <button type="button"
-                        data-url="{{ route('dashboard.appointments.index') }}"
-                        onclick="window.location.href=this.dataset.url"
-                        class="text-blue-600 hover:text-blue-700 text-sm font-medium flex items-center gap-1">
-                    View All <i class="fas fa-arrow-right"></i>
-                </button>
+        <div class="bg-white rounded-xl border border-zinc-200 p-5 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-base font-semibold text-zinc-900">Appointments</h2>
+                <a href="{{ route('dashboard.appointments.index') }}"
+                   class="text-xs font-medium text-zinc-600 hover:text-zinc-900 transition-colors">
+                    View all &rarr;
+                </a>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full">
@@ -286,7 +217,12 @@ function getStatusPillClass($status) {
 {!! json_encode([
     'stats' => $stats ?? [],
     'appointments' => $appointments ?? [],
-    'customer_services' => $customersWithServices ?? [],
+    'customer_services' => [
+        'customers' => $customersWithServicesToday ?? [],
+        'total_services' => $totalServicesToday ?? 0,
+        'popular_service' => $popularServiceToday ?? 'N/A',
+    ],
+    'filter_key' => $currentFilter ?? 'today',
     'label' => $stats_label ?? "Today's",
 ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) !!}
 </script>
@@ -606,8 +542,9 @@ function getStatusPillClass(status) {
 // Navigation functions
 function viewAppointments() {
     const url = "{{ route('dashboard.appointments.index') }}";
-    if (currentFilterData && currentFilterData.date_range) {
-        window.location.href = url + '?date_range=' + encodeURIComponent(currentFilterData.date_range);
+    const filterKey = currentFilterData?.filter_key;
+    if (filterKey && typeof filterKey === 'string') {
+        window.location.href = url + '?date_range=' + encodeURIComponent(filterKey);
     } else {
         window.location.href = url;
     }
@@ -617,15 +554,19 @@ function viewCustomerServices() {
     const modal = document.getElementById('customerServicesModal');
     modal.classList.remove('hidden');
     
-    if (currentFilterData && currentFilterData.customer_services) {
+    if (currentFilterData && currentFilterData.customer_services && Array.isArray(currentFilterData.customer_services.customers)) {
         updateCustomerServicesModal(currentFilterData.customer_services);
     }
 }
 
 function viewRevenue() {
-    const url = "{{ route('dashboard.reports.financial') }}";
-    if (currentFilterData && currentFilterData.date_range) {
-        window.location.href = url + '?date_range=' + encodeURIComponent(currentFilterData.date_range);
+    const url = "{{ route('dashboard.reports.revenue') }}";
+    if (currentFilterData?.date_range?.start && currentFilterData?.date_range?.end) {
+        const params = new URLSearchParams({
+            start_date: currentFilterData.date_range.start,
+            end_date: currentFilterData.date_range.end
+        });
+        window.location.href = url + '?' + params.toString();
     } else {
         window.location.href = url;
     }

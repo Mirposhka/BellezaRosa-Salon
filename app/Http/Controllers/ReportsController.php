@@ -50,7 +50,7 @@ public function index()
         
         $data = $this->getAppointmentReportData($startDate, $endDate);
         
-        if ($request->ajax()) {
+        if ($request->ajax() || $request->expectsJson()) {
             return response()->json([
                 'success' => true,
                 'data' => $data,
@@ -70,7 +70,7 @@ public function index()
         
         $data = $this->getRevenueReportData($startDate, $endDate);
         
-        if ($request->ajax()) {
+        if ($request->ajax() || $request->expectsJson()) {
             return response()->json([
                 'success' => true,
                 'data' => $data,
@@ -90,7 +90,7 @@ public function index()
         
         $data = $this->getInventoryReportData($startDate, $endDate);
         
-        if ($request->ajax()) {
+        if ($request->ajax() || $request->expectsJson()) {
             return response()->json([
                 'success' => true,
                 'data' => $data,
@@ -125,7 +125,8 @@ public function download(Request $request)
         case 'revenue':
             $data = $this->getRevenueReportData($startDate, $endDate);
             $filename = "revenue_report_{$startDate}_to_{$endDate}.txt";
-            $recordCount = ($data['completed_appointments']->count() ?? 0) + ($data['payments']->count() ?? 0);
+            $unpaidCompletedCount = $data['completed_appointments']->filter(fn ($a) => !$a->payment)->count();
+            $recordCount = ($data['payments']->count() ?? 0) + $unpaidCompletedCount;
             break;
             
         case 'inventory':
@@ -220,17 +221,27 @@ public function download(Request $request)
         ->whereBetween('start_datetime', [$start, $end])
         ->get();
 
-        // Get direct payments with customer and appointment data
+        // Get paid payments only (no pending/failed/refunded)
         $payments = Payment::with([
             'customer',
             'appointment.service',
             'appointment.staff.user'
         ])
-        ->whereBetween('paid_at', [$start, $end])
-        ->orWhereBetween('created_at', [$start, $end])
+        ->where('status', 'paid')
+        ->where(function ($q) use ($start, $end) {
+            $q->whereBetween('paid_at', [$start, $end])
+              ->orWhere(function ($q2) use ($start, $end) {
+                  $q2->whereNull('paid_at')
+                     ->whereBetween('created_at', [$start, $end]);
+              });
+        })
         ->get();
 
-        $totalRevenue = $completedAppointments->sum('total_amount') + $payments->sum('amount');
+        // Avoid double-counting: sum paid payments + only completed appointments with no payment record
+        $unpaidCompletedRevenue = $completedAppointments
+            ->filter(fn ($appointment) => !$appointment->payment)
+            ->sum('total_amount');
+        $totalRevenue = (float) $payments->sum('amount') + (float) $unpaidCompletedRevenue;
         
         $serviceRevenue = $completedAppointments->groupBy(function($appointment) {
             return $appointment->service->name ?? 'Unknown Service';
@@ -275,7 +286,7 @@ public function download(Request $request)
         ->get();
 
         $items = InventoryItem::all();
-        $lowStockItems = $items->where('current_stock', '<=', DB::raw('minimum_stock'))->values();
+        $lowStockItems = $items->filter(fn ($item) => $item->current_stock <= $item->minimum_stock)->values();
         
         $updateTypes = $updates->groupBy('type')
             ->map(function ($group) {
@@ -533,7 +544,6 @@ public function download(Request $request)
 
     public function financial(Request $request)
     {
-        // Placeholder for financial report logic
-        return view('dashboard.reports.financial');
+        return redirect()->route('dashboard.reports.revenue', $request->query());
     }
 }

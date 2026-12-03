@@ -19,8 +19,8 @@ class DashboardController extends Controller
     /** @var \App\Models\User $user */
     $user = Auth::user();
 
-    // Check if user has access to dashboard
-    if (!$user || (!$user->isAdmin() && !$user->isStaff())) {
+    // Admin-only dashboard
+    if (!$user || !$user->isAdmin()) {
         abort(403, 'Unauthorized access to dashboard.');
     }
 
@@ -84,6 +84,7 @@ class DashboardController extends Controller
             'services' => $services,
             'staff' => $staff,
             'customersWithServices' => $customersWithServices,
+            'totalCustomers' => $stats['customers_count'],
             'totalServices' => $totalServices,
             'popularService' => $popularService?->service?->name ?? 'N/A',
             'currentFilter' => $dateRange,
@@ -135,9 +136,16 @@ class DashboardController extends Controller
             break;
             
         case 'last_month':
-            $start = $today->copy()->subMonth()->startOfMonth();
-            $end = $today->copy()->subMonth()->endOfMonth();
+            $lastMonth = $today->copy()->subMonthNoOverflow();
+            $start = $lastMonth->copy()->startOfMonth();
+            $end = $lastMonth->copy()->endOfMonth();
             $label = 'Last Month\'s';
+            break;
+
+        case 'this_year':
+            $start = $today->copy()->startOfYear();
+            $end = $today->copy()->endOfYear();
+            $label = 'This Year\'s';
             break;
             
         case 'custom_range':
@@ -328,9 +336,10 @@ public function filter(Request $request)
         }),
         'customer_services' => $customerServicesData,
         'label' => $dateRangeData['label'],
+        'filter_key' => $dateRange,
         'date_range' => [
-            'start' => $dateRangeData['start']->format('Y-m-d H:i:s'),
-            'end' => $dateRangeData['end']->format('Y-m-d H:i:s')
+            'start' => $dateRangeData['start']->format('Y-m-d'),
+            'end' => $dateRangeData['end']->format('Y-m-d')
         ]
     ]);
 }

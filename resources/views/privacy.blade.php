@@ -150,7 +150,7 @@
                             </div>
                             <div class="flex items-center">
                                 <i class="fas fa-map-marker-alt text-[var(--primary)] mr-3"></i>
-                                <span><strong>Address:</strong> 2nd Floor Victoria Plaza, Davao City</span>
+                                <span><strong>Address:</strong> 31 A Iñigo Street, Barangay 18-B, Davao City, 8000</span>
                             </div>
                             <div class="flex items-center">
                                 <i class="fas fa-globe text-[var(--primary)] mr-3"></i>

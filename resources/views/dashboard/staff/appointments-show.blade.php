@@ -281,7 +281,18 @@
             <div class="mt-8 pt-6 border-t border-gray-200">
                 <h3 class="text-sm font-medium text-gray-500 mb-4">Update Status</h3>
                 <div class="flex flex-wrap gap-3">
-                    @if(in_array($appointment->status, ['scheduled', 'confirmed']))
+                    @if($appointment->status === 'scheduled')
+                        <form action="{{ route('staff.appointments.status', $appointment) }}" method="POST" class="inline">
+                            @csrf
+                            <input type="hidden" name="status" value="confirmed">
+                            <button type="submit"
+                                    class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md">
+                                <i class="fas fa-check mr-2"></i>Confirm Appointment
+                            </button>
+                        </form>
+                    @endif
+
+                    @if($appointment->status === 'confirmed')
                         <form action="{{ route('staff.appointments.status', $appointment) }}" method="POST" class="inline">
                             @csrf
                             <input type="hidden" name="status" value="in_progress">

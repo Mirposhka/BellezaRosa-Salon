@@ -44,7 +44,7 @@
         </div>
 
         <!-- Greeting -->
-        <p class="text-gray-700 mb-6">Hello {{ $appointment->customer->name ?? 'Valued Customer' }},</p>
+        <p class="text-gray-700 mb-6">Hello {{ $appointment->customer->full_name ?? 'Valued Customer' }},</p>
         
         <!-- Status Message -->
         @if(isset($message) && $message)
@@ -151,9 +151,7 @@
 
     @slot('footer')
         @component('mail::footer')
-            {{ date('Y') }} {{ config('app.name') }}. All rights reserved.<br>
-            © {{ date('Y') }} {{ config('app.name') }}. All rights reserved.<br>
-            [Contact Support](mailto:{{ config('mail.support_email', 'support@example.com') }})
+            © {{ date('Y') }} {{ config('app.name') }}. All rights reserved.
         @endcomponent
     @endslot
 @endcomponent

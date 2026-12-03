@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             ['username' => 'nina'],
             [
                 'full_name' => 'Nina Angela Malinaw',
+                'email'     => 'nina@bellezarosa.local',
                 'phone'     => '09171234567',
                 'password'  => Hash::make('password'),
                 'role'      => 'admin',
@@ -33,6 +34,7 @@ class DatabaseSeeder extends Seeder
                 ['username' => $username],
                 [
                     'full_name' => $name,
+                    'email'     => "{$username}@bellezarosa.local",
                     'phone'     => '09' . rand(100000000, 999999999),
                     'password'  => Hash::make('password'),
                     'role'      => 'staff',
@@ -61,6 +63,7 @@ class DatabaseSeeder extends Seeder
                 ['username' => $customer['username']],
                 [
                     'full_name' => $customer['full_name'],
+                    'email'     => $customer['username'] . '@bellezarosa.local',
                     'phone'     => $customer['phone'],
                     'password'  => Hash::make('password'),
                     'role'      => 'customer',
@@ -74,6 +77,7 @@ class DatabaseSeeder extends Seeder
             ServiceCategorySeeder::class,
             ServiceSeeder::class,
             InventorySeeder::class,
+            DemoDataSeeder::class,
         ]);
     }
 }

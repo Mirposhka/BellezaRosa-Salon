@@ -131,12 +131,12 @@ class Appointment extends Model
     public function getBasePriceAttribute(): float
     {
         if (!$this->service) {
-            return 0;
+            return 0.0;
         }
 
-        return match($this->service_level) {
-            'premium' => $this->service->price_premium ?? $this->service->price_regular,
-            default => $this->service->price_regular,
+        return (float) match($this->service_level) {
+            'premium' => $this->service->price_premium ?? $this->service->price_regular ?? 0,
+            default => $this->service->price_regular ?? 0,
         };
     }
 

@@ -88,7 +88,7 @@
         
         $isUpcoming = in_array($appointment->status, ['scheduled', 'confirmed']);
         $canCancel = $isUpcoming && $appointmentDate->isFuture();
-        $canReschedule = $isUpcoming && $appointmentDate->diffInHours(now()) > 24;
+        $canReschedule = $isUpcoming && now()->diffInHours($appointmentDate, false) > 24;
     @endphp
 
     <!-- Compact Appointment Detail Card -->
@@ -121,7 +121,7 @@
             <!-- Compact Service & Staff Info -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                 <!-- Compact Service Card -->
-                <div class="p-4 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-light)] rounded-xl border border-blue-100">
+                <div class="p-4 bg-blue-50 rounded-xl border border-blue-100">
                     <div class="flex items-center mb-2">
                         <div class="w-8 h-8 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] rounded-lg flex items-center justify-center mr-2">
                             <i class="fas fa-spa text-white text-lg"></i>

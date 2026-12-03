@@ -43,12 +43,12 @@ class CommissionController extends Controller
             $query->whereDate('created_at', '<=', $dateTo);
         }
 
-        $commissions = $query->orderBy('created_at', 'desc')->paginate(20);
+        $commissions = $query->orderBy('created_at', 'desc')->paginate(20)->withQueryString();
 
-        // Statistics
+        // Statistics (exclude cancelled commissions)
         $totalPending = Commission::pending()->sum('amount');
         $totalPaid = Commission::paid()->sum('amount');
-        $totalCommission = Commission::sum('amount');
+        $totalCommission = Commission::where('status', '!=', 'cancelled')->sum('amount');
 
         // Get all staff for filter
         $staff = Staff::with('user')->get();
@@ -138,7 +138,7 @@ class CommissionController extends Controller
      */
     public function showSettings()
     {
-        $settings = SalonSetting::first();
+        $settings = SalonSetting::getSettings();
         return view('dashboard.commissions.settings', compact('settings'));
     }
 
@@ -178,12 +178,13 @@ class CommissionController extends Controller
     {
         $request->validate([
             'report_type' => 'required|in:monthly,staff,detailed',
-            'month' => 'required_if:report_type,monthly|integer|min:1|max:12',
+            'month' => 'nullable|required_if:report_type,monthly|integer|min:1|max:12',
             'year' => 'required|integer|min:2020|max:2100',
             'staff_id' => 'nullable|exists:staff,id'
         ]);
 
-        $query = Commission::with(['staff.user', 'appointment.service']);
+        $query = Commission::with(['staff.user', 'appointment.service'])
+            ->where('status', '!=', 'cancelled');
 
         if ($request->year) {
             $query->whereYear('created_at', $request->year);
@@ -232,14 +233,18 @@ class CommissionController extends Controller
         $summary = [
             'staff' => $staff,
             'monthly_commission' => Commission::where('staff_id', $staffId)
+                ->where('status', '!=', 'cancelled')
                 ->whereMonth('created_at', $currentMonth)
                 ->whereYear('created_at', $currentYear)
                 ->sum('amount'),
             'pending_commission' => Commission::where('staff_id', $staffId)
                 ->pending()
                 ->sum('amount'),
-            'total_commission' => Commission::where('staff_id', $staffId)->sum('amount'),
+            'total_commission' => Commission::where('staff_id', $staffId)
+                ->where('status', '!=', 'cancelled')
+                ->sum('amount'),
             'services_this_month' => Commission::where('staff_id', $staffId)
+                ->where('status', '!=', 'cancelled')
                 ->whereMonth('created_at', $currentMonth)
                 ->whereYear('created_at', $currentYear)
                 ->count()

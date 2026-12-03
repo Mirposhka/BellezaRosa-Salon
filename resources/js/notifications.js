@@ -87,6 +87,7 @@ document.addEventListener('DOMContentLoaded', function() {
             badge.remove();
         }
     }
+    window.updateNotificationBadge = updateNotificationBadge;
 
     // Check for new notifications every 30 seconds
     function startNotificationCheck() {
@@ -121,27 +122,27 @@ document.addEventListener('DOMContentLoaded', function() {
 // Make these functions available globally for use in other scripts
 window.markAsRead = function(event, notificationId) {
     event.preventDefault();
-    
+    const link = event.currentTarget || event.target.closest('a');
+    const targetHref = link ? link.getAttribute('href') : null;
+
     fetch(`/notifications/${notificationId}/read`, {
         method: 'POST',
         headers: {
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
             'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
             'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ _method: 'POST' })
+        body: JSON.stringify({})
     })
     .then(response => response.json())
     .then(data => {
         if (data.success) {
-            // Update the notification badge count
             if (window.updateNotificationBadge) {
                 window.updateNotificationBadge(data.unread_count);
             }
-            
-            // If this was a link, navigate to it after marking as read
-            if (event.target.href && event.target.href !== '#') {
-                window.location.href = event.target.href;
+            if (targetHref && targetHref !== '#') {
+                window.location.href = targetHref;
             }
         }
     })

@@ -2,7 +2,7 @@
     @foreach($notifications as $notification)
         <div class="notification-item border-b border-gray-100 hover:bg-gray-50 transition-colors duration-150 {{ $notification->unread() ? 'bg-blue-50' : '' }}" 
              data-notification-id="{{ $notification->id }}">
-            <a href="{{ $notification->data['url'] ?? '#' }}" 
+            <a href="{{ $notification->data['url'] ?? $notification->data['action_url'] ?? '#' }}" 
                class="block px-4 py-3 {{ $notification->unread() ? 'font-medium' : 'text-gray-600' }}"
                onclick="markAsRead(event, '{{ $notification->id }}')">
                 <div class="flex items-start">
