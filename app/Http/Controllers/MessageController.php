@@ -2,63 +2,70 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Message;
-use App\Models\User;
-use App\Models\Notification;
 use App\Models\Appointment;
+use App\Models\Message;
+use App\Models\Notification;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 
 class MessageController extends Controller
 {
-    // Get conversations for the current user
+    private function buildConversations(User $user)
+    {
+        $partnerIds = Message::where('sender_id', $user->id)
+            ->orWhere('receiver_id', $user->id)
+            ->get(['sender_id', 'receiver_id'])
+            ->map(fn ($m) => $m->sender_id === $user->id ? $m->receiver_id : $m->sender_id)
+            ->unique()
+            ->values();
+
+        $partners = User::whereIn('id', $partnerIds)->get()->keyBy('id');
+
+        return $partnerIds->map(function ($otherId) use ($user, $partners) {
+            $otherUser = $partners->get($otherId);
+            if (!$otherUser) {
+                return null;
+            }
+
+            $lastMessage = Message::betweenUsers($user->id, $otherUser->id)
+                ->latest()
+                ->first();
+
+            $unreadCount = Message::betweenUsers($user->id, $otherUser->id)
+                ->where('receiver_id', $user->id)
+                ->unread()
+                ->count();
+
+            return [
+                'user' => $otherUser,
+                'last_message' => $lastMessage,
+                'unread_count' => $unreadCount,
+                'last_message_time' => $lastMessage?->created_at,
+            ];
+        })->filter()->sortByDesc('last_message_time')->values();
+    }
+
     public function index(Request $request)
     {
+        /** @var User $user */
         $user = Auth::user();
-        
-        // Get distinct users that the current user has conversations with
-        $conversations = Message::select('sender_id', 'receiver_id')
-            ->where('sender_id', $user->id)
-            ->orWhere('receiver_id', $user->id)
-            ->groupBy('sender_id', 'receiver_id')
-            ->with(['sender', 'receiver'])
-            ->get()
-            ->map(function($message) use ($user) {
-                $otherUser = $message->sender_id == $user->id ? $message->receiver : $message->sender;
-                $lastMessage = Message::betweenUsers($user->id, $otherUser->id)
-                    ->latest()
-                    ->first();
-                $unreadCount = Message::betweenUsers($user->id, $otherUser->id)
-                    ->where('receiver_id', $user->id)
-                    ->unread()
-                    ->count();
-                
-                return [
-                    'user' => $otherUser,
-                    'last_message' => $lastMessage,
-                    'unread_count' => $unreadCount,
-                    'last_message_time' => $lastMessage ? $lastMessage->created_at : null
-                ];
-            })
-            ->sortByDesc('last_message_time')
-            ->values();
+        $conversations = $this->buildConversations($user);
 
         return view('messages.index', compact('conversations'));
     }
 
-    // Get messages between current user and another user
     public function getConversation(User $user)
     {
+        /** @var User $currentUser */
         $currentUser = Auth::user();
-        
-        // Mark messages as read
+
         Message::betweenUsers($currentUser->id, $user->id)
             ->where('receiver_id', $currentUser->id)
             ->unread()
             ->update([
                 'is_read' => true,
-                'read_at' => now()
+                'read_at' => now(),
             ]);
 
         $messages = Message::betweenUsers($currentUser->id, $user->id)
@@ -66,104 +73,133 @@ class MessageController extends Controller
             ->orderBy('created_at', 'asc')
             ->get();
 
-        // Get common appointments for reference
-        $appointments = Appointment::where(function($query) use ($currentUser, $user) {
+        $appointments = Appointment::where(function ($query) use ($currentUser) {
             $query->where('customer_id', $currentUser->customer?->id)
-                  ->orWhere('staff_id', $currentUser->staff?->id);
+                ->orWhere('staff_id', $currentUser->staff?->id);
         })
-        ->where(function($query) use ($currentUser, $user) {
-            $query->where('customer_id', $user->customer?->id)
-                  ->orWhere('staff_id', $user->staff?->id);
-        })
-        ->whereIn('status', ['scheduled', 'confirmed', 'in_progress'])
-        ->orderBy('start_datetime', 'desc')
-        ->get();
+            ->where(function ($query) use ($user) {
+                $query->where('customer_id', $user->customer?->id)
+                    ->orWhere('staff_id', $user->staff?->id);
+            })
+            ->whereIn('status', ['scheduled', 'confirmed', 'in_progress'])
+            ->with('service')
+            ->orderBy('start_datetime', 'desc')
+            ->get();
 
-        return view('messages.conversation', compact('messages', 'user', 'appointments'));
+        $conversations = $this->buildConversations($currentUser);
+
+        return view('messages.index', compact('conversations', 'messages', 'user', 'appointments'));
     }
 
-    // Send a message
-    public function sendMessage(Request $request, User $receiver)
+    public function refreshConversation(User $user)
+    {
+        /** @var User $currentUser */
+        $currentUser = Auth::user();
+
+        Message::betweenUsers($currentUser->id, $user->id)
+            ->where('receiver_id', $currentUser->id)
+            ->unread()
+            ->update([
+                'is_read' => true,
+                'read_at' => now(),
+            ]);
+
+        $messages = Message::betweenUsers($currentUser->id, $user->id)
+            ->with(['sender', 'receiver'])
+            ->orderBy('created_at', 'asc')
+            ->get();
+
+        $html = $messages->map(fn ($message) => view('messages.partials.message', compact('message'))->render())->implode('');
+
+        return response($html, 200, ['Content-Type' => 'text/html']);
+    }
+
+    // Parameter name MUST match route {user}
+    public function sendMessage(Request $request, User $user)
     {
         $request->validate([
             'message' => 'required|string|max:1000',
-            'appointment_id' => 'nullable|exists:appointments,id'
+            'appointment_id' => 'nullable|exists:appointments,id',
         ]);
 
         $message = Message::create([
             'sender_id' => Auth::id(),
-            'receiver_id' => $receiver->id,
+            'receiver_id' => $user->id,
             'appointment_id' => $request->appointment_id,
-            'message' => $request->message
+            'message' => $request->message,
         ]);
 
-        // Create notification for receiver
+        $preview = strlen($request->message) > 100
+            ? substr($request->message, 0, 100) . '...'
+            : $request->message;
+
         Notification::createNotification(
-            $receiver->id,
+            $user->id,
             'message',
             [
                 'sender_id' => Auth::id(),
                 'sender_name' => Auth::user()->full_name,
-                'message_preview' => substr($request->message, 0, 100) . (strlen($request->message) > 100 ? '...' : ''),
-                'message_id' => $message->id
+                'message' => Auth::user()->full_name . ': ' . $preview,
+                'message_preview' => $preview,
+                'message_id' => $message->id,
+                'icon' => 'fa-envelope',
+                'url' => route('messages.conversation', Auth::id()),
             ]
         );
 
-        // If this is an AJAX request
-        if ($request->ajax()) {
+        if ($request->ajax() || $request->expectsJson()) {
             return response()->json([
                 'success' => true,
                 'message' => $message->load('sender'),
-                'html' => view('messages.partials.message', ['message' => $message])->render()
+                'html' => view('messages.partials.message', ['message' => $message])->render(),
             ]);
         }
 
         return redirect()->back()->with('success', 'Message sent!');
     }
 
-    // Get unread messages count (for notification bell)
     public function getUnreadCount()
     {
+        /** @var User $user */
         $user = Auth::user();
         return response()->json([
             'unread_messages' => $user->unread_messages_count,
             'unread_notifications' => $user->unread_notifications_count,
-            'total_unread' => $user->total_unread_count
+            'total_unread' => $user->total_unread_count,
         ]);
     }
 
-    // Mark all messages as read
     public function markAllAsRead()
     {
+        /** @var User $user */
         $user = Auth::user();
-        
+
         Message::where('receiver_id', $user->id)
             ->unread()
             ->update([
                 'is_read' => true,
-                'read_at' => now()
+                'read_at' => now(),
             ]);
 
         Notification::where('user_id', $user->id)
             ->unread()
             ->update([
                 'is_read' => true,
-                'read_at' => now()
+                'read_at' => now(),
             ]);
 
         return response()->json(['success' => true]);
     }
 
-    // Get notifications
     public function getNotifications()
     {
-        /** @var \App\Models\User $user */
+        /** @var User $user */
         $user = Auth::user();
         $notifications = $user->customNotifications()
             ->orderBy('created_at', 'desc')
             ->limit(20)
             ->get();
 
-        return view('messages.notifications', compact('notifications'));
+        return view('partials.notifications.list', compact('notifications'));
     }
 }

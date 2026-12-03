@@ -15,21 +15,22 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
         
-        // Ensure the customer record exists
         if (!$user->customer) {
-            // Create a customer record if it doesn't exist
-            $customer = Customer::create([
+            $phone = $user->phone ?: ('0900' . str_pad((string) $user->id, 7, '0', STR_PAD_LEFT));
+            if (Customer::where('phone', $phone)->exists()) {
+                $phone = '0900' . str_pad((string) $user->id, 7, '0', STR_PAD_LEFT);
+            }
+            Customer::create([
                 'user_id' => $user->id,
                 'full_name' => $user->full_name ?? $user->name,
+                'username' => $user->username,
                 'email' => $user->email,
-                'phone' => $user->phone ?? '0000000000',
-                'gender' => 'other',
-                'birth_date' => now()->subYears(18)->format('Y-m-d'),
+                'phone' => $phone,
+                'gender' => in_array($user->gender, ['male', 'female', 'other']) ? $user->gender : 'other',
+                'birth_date' => null,
                 'total_visits' => 0,
                 'total_spent' => 0,
             ]);
-            
-            // Refresh the user's customer relationship
             $user->load('customer');
         }
 

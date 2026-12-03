@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\InventoryItem;
 use App\Models\InventoryUpdate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class InventoryController extends Controller
 {
@@ -45,56 +46,58 @@ public function index(Request $request)
 public function saveDailyUpdates(Request $request)
 {
     $request->validate([
-        'updates' => 'required|array',
-        'removed_items' => 'nullable|array'
+        'updates' => 'nullable|array',
+        'updates.*.item_id' => 'required|integer|exists:inventory_items,id',
+        'updates.*.type' => 'required|in:add,subtract,set',
+        'updates.*.quantity' => 'required|integer|min:0',
+        'updates.*.remark' => 'required|string|max:500',
+        'removed_items' => 'nullable|array',
+        'removed_items.*' => 'integer|exists:inventory_items,id',
     ]);
 
-    $updates = $request->updates;
-    $removedItemIds = $request->removed_items ?? [];
+    $updates = $request->input('updates', []);
+    $removedItemIds = $request->input('removed_items', []);
     $savedCount = 0;
     $errors = [];
-    
+
     $updateDate = now()->toDateString();
 
-    // Start a database transaction
-    \DB::beginTransaction();
+    DB::beginTransaction();
 
     try {
-        // Process each update - ALWAYS CREATE NEW RECORD
         foreach ($updates as $updateData) {
             $item = InventoryItem::find($updateData['item_id']);
-            
             if (!$item) {
                 $errors[] = "Item ID {$updateData['item_id']} not found";
                 continue;
             }
 
-            // Validate the update
-            if ($updateData['type'] === 'subtract' && $updateData['quantity'] > $item->current_stock) {
+            $qty = (int) $updateData['quantity'];
+            if ($updateData['type'] === 'subtract' && $qty > $item->current_stock) {
                 $errors[] = "Cannot subtract more than current stock for {$item->name}";
                 continue;
             }
 
             $previousStock = $item->current_stock;
-            
-            // Apply the update
+
             switch ($updateData['type']) {
                 case 'add':
-                    $item->current_stock += $updateData['quantity'];
+                    $item->current_stock += $qty;
                     break;
                 case 'subtract':
-                    $item->current_stock -= $updateData['quantity'];
-                    if ($item->current_stock < 0) $item->current_stock = 0;
+                    $item->current_stock = max(0, $item->current_stock - $qty);
+                    break;
+                case 'set':
+                    $item->current_stock = $qty;
                     break;
             }
 
             $item->save();
 
-            // ALWAYS CREATE A NEW RECORD - Never update existing
             InventoryUpdate::create([
                 'item_id' => $item->id,
                 'type' => $updateData['type'],
-                'quantity' => $updateData['quantity'],
+                'quantity' => $qty,
                 'previous_stock' => $previousStock,
                 'new_stock' => $item->current_stock,
                 'remark' => $updateData['remark'],
@@ -105,41 +108,47 @@ public function saveDailyUpdates(Request $request)
             $savedCount++;
         }
 
-        // Delete today's updates for removed items
+        // Revert stock before deleting today's updates for removed items
         if (!empty($removedItemIds)) {
-            // Get the IDs of updates to delete
-            $updatesToDelete = InventoryUpdate::whereIn('item_id', $removedItemIds)
-                ->whereDate('update_date', $updateDate)
-                ->where('updated_by', auth()->id()) // Only delete current user's updates
-                ->pluck('id');
-            
-            // Delete them
-            InventoryUpdate::whereIn('id', $updatesToDelete)->delete();
+            foreach ($removedItemIds as $removedItemId) {
+                $itemUpdates = InventoryUpdate::where('item_id', $removedItemId)
+                    ->whereDate('update_date', $updateDate)
+                    ->where('updated_by', auth()->id())
+                    ->orderBy('created_at', 'asc')
+                    ->get();
+
+                if ($itemUpdates->isNotEmpty()) {
+                    $item = InventoryItem::find($removedItemId);
+                    if ($item) {
+                        $item->update(['current_stock' => $itemUpdates->first()->previous_stock]);
+                    }
+                    InventoryUpdate::whereIn('id', $itemUpdates->pluck('id'))->delete();
+                }
+            }
         }
 
         if (empty($errors)) {
-            \DB::commit();
-            
+            DB::commit();
+
             return response()->json([
                 'success' => true,
                 'message' => 'Daily updates saved successfully',
                 'saved_count' => $savedCount,
                 'removed_count' => count($removedItemIds)
             ]);
-        } else {
-            \DB::rollBack();
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Some updates failed',
-                'errors' => $errors,
-                'saved_count' => $savedCount
-            ], 422);
         }
-        
+
+        DB::rollBack();
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Some updates failed',
+            'errors' => $errors,
+            'saved_count' => $savedCount
+        ], 422);
     } catch (\Exception $e) {
-        \DB::rollBack();
-        
+        DB::rollBack();
+
         return response()->json([
             'success' => false,
             'message' => 'Database error: ' . $e->getMessage(),
@@ -184,34 +193,34 @@ public function dailyUpdate()
         ], 422);
     }
 
-    $previousStock = $item->current_stock;
-    
-    switch ($request->type) {
-        case 'add':
-            $item->current_stock += $request->quantity;
-            break;
-        case 'subtract':
-            $item->current_stock -= $request->quantity;
-            if ($item->current_stock < 0) $item->current_stock = 0;
-            break;
-        case 'set':
-            $item->current_stock = $request->quantity;
-            break;
-    }
+    DB::transaction(function () use ($request, $item) {
+        $previousStock = $item->current_stock;
 
-    $item->save();
+        switch ($request->type) {
+            case 'add':
+                $item->current_stock += $request->quantity;
+                break;
+            case 'subtract':
+                $item->current_stock = max(0, $item->current_stock - $request->quantity);
+                break;
+            case 'set':
+                $item->current_stock = $request->quantity;
+                break;
+        }
 
-    // ALWAYS CREATE NEW RECORD
-    InventoryUpdate::create([
-        'item_id' => $item->id,
-        'type' => $request->type,
-        'quantity' => $request->quantity,
-        'previous_stock' => $previousStock,
-        'new_stock' => $item->current_stock,
-        'remark' => $request->remark,
-        'updated_by' => auth()->id(),
-        'update_date' => now()->toDateString()
-    ]);
+        $item->save();
+
+        InventoryUpdate::create([
+            'item_id' => $item->id,
+            'type' => $request->type,
+            'quantity' => $request->quantity,
+            'previous_stock' => $previousStock,
+            'new_stock' => $item->current_stock,
+            'remark' => $request->remark,
+            'updated_by' => auth()->id(),
+            'update_date' => now()->toDateString()
+        ]);
+    });
 
     return response()->json([
         'success' => true,
@@ -231,23 +240,23 @@ public function dailyUpdate()
         'unit' => 'required|string|max:20'
     ]);
 
-    // Create item with stock set to 0 initially
-    $item = InventoryItem::create([
-        'name' => $request->name,
-        'current_stock' => 0, // Start with 0
-        'minimum_stock' => $request->minimum_stock,
-        'unit' => $request->unit,
-        'category' => $request->category ?? 'hair_care'
-    ]);
+    DB::transaction(function () use ($request) {
+        $item = InventoryItem::create([
+            'name' => $request->name,
+            'current_stock' => 0,
+            'minimum_stock' => $request->minimum_stock,
+            'unit' => $request->unit,
+            'category' => $request->category ?? 'hair_care'
+        ]);
 
-    // Create initial update record
-    if ($request->current_stock > 0) {
-        $item->updateStock(
-            'add', 
-            $request->current_stock,
-            'Initial stock entry'
-        );
-    }
+        if ($request->current_stock > 0) {
+            $item->updateStock(
+                'add',
+                $request->current_stock,
+                'Initial stock entry'
+            );
+        }
+    });
 
     return back()->with('success', 'Item added successfully!');
 }
