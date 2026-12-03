@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class AppointmentAddon extends Model
 {
+    protected $primaryKey = 'addon_id';
+
     protected $fillable = [
         'appointment_id',
         'service_id',

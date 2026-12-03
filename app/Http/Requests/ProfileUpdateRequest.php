@@ -34,12 +34,16 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($userId),
             ],
-            'phone' => [
+            'phone' => array_filter([
                 'nullable',
                 'string',
                 'max:20',
                 'regex:/^[0-9\-\+\(\)\s]+$/',
-            ],
+                Rule::unique(User::class, 'phone')->ignore($userId),
+                $user && $user->customer
+                    ? Rule::unique('customers', 'phone')->ignore($user->customer->id)
+                    : null,
+            ]),
             'gender' => ['nullable', 'in:male,female,other'],
         ];
         
