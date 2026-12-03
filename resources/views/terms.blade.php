@@ -125,10 +125,10 @@
                     <p>As a user of Belleza Rosa Salon services, you agree to:</p>
                     <ul class="list-disc list-inside space-y-2 ml-6">
                         <li><strong class="text-[var(--primary)]">Professional Conduct:</strong> Treat staff and other clients with respect</li>
-                        <li><strong class="text-[var(--primary)]Timeliness:</strong> Arrive on time for scheduled appointments</li>
+                        <li><strong class="text-[var(--primary)]">Timeliness:</strong> Arrive on time for scheduled appointments</li>
                         <li><strong class="text-[var(--primary)]">Communication:</strong> Provide accurate contact information for appointment confirmations</li>
                         <li><strong class="text-[var(--primary)]">Facility Rules:</strong> Follow salon policies and guidelines</li>
-                        <li><strong class="text-[var(--primary)]>Prohibited Activities:</strong> No illegal, harmful, or disruptive behavior</li>
+                        <li><strong class="text-[var(--primary)]">Prohibited Activities:</strong> No illegal, harmful, or disruptive behavior</li>
                     </ul>
                 </div>
             </section>
@@ -147,8 +147,8 @@
                         <li><strong class="text-[var(--primary)]">Platform Content:</strong> Website design, text, graphics, and software</li>
                         <li><strong class="text-[var(--primary)]">Service Information:</strong> Service descriptions, pricing, and availability</li>
                         <li><strong class="text-[var(--primary)]">Brand Elements:</strong> Logo, name, and distinctive brand features</li>
-                        <li><strong class="text-[var(--primary)]>Usage Rights:</strong> Limited to personal, non-commercial use</li>
-                        <li><strong class="text-[var(--primary)]>Prohibited Use:</strong> No reproduction, distribution, or modification without permission</li>
+                        <li><strong class="text-[var(--primary)]">Usage Rights:</strong> Limited to personal, non-commercial use</li>
+                        <li><strong class="text-[var(--primary)]">Prohibited Use:</strong> No reproduction, distribution, or modification without permission</li>
                     </ul>
                 </div>
             </section>
@@ -168,7 +168,7 @@
                         <li><strong class="text-[var(--primary)]">Indirect Damages:</strong> Not liable for consequential or incidental damages</li>
                         <li><strong class="text-[var(--primary)]">Service Interruptions:</strong> Not responsible for temporary service disruptions</li>
                         <li><strong class="text-[var(--primary)]">Third-party Actions:</strong> Not liable for third-party service provider conduct</li>
-                        <li><strong class="text-[var(--primary)]>Maximum Liability:</strong> Limited to amount paid for specific service</li>
+                        <li><strong class="text-[var(--primary)]">Maximum Liability:</strong> Limited to amount paid for specific service</li>
                     </ul>
                 </div>
             </section>
@@ -187,8 +187,8 @@
                         <li><strong class="text-[var(--primary)]">Breach of Terms:</strong> Violation of any provision in these terms</li>
                         <li><strong class="text-[var(--primary)]">Illegal Activity:</strong> Use of services for unlawful purposes</li>
                         <li><strong class="text-[var(--primary)]">Fraud:</strong> Fraudulent or deceptive practices</li>
-                        <li><strong class="text-[var(--primary)]>Service Abuse:</strong> Harmful or disruptive behavior</li>
-                        <li><strong class="text-[var(--primary)]>Non-payment:</strong> Failure to pay for services rendered</li>
+                        <li><strong class="text-[var(--primary)]">Service Abuse:</strong> Harmful or disruptive behavior</li>
+                        <li><strong class="text-[var(--primary)]">Non-payment:</strong> Failure to pay for services rendered</li>
                     </ul>
                 </div>
             </section>
@@ -233,7 +233,7 @@
                             </div>
                             <div class="flex items-center">
                                 <i class="fas fa-map-marker-alt text-[var(--primary)] mr-3"></i>
-                                <span><strong>Address:</strong> 2nd Floor Victoria Plaza, Davao City</span>
+                                <span><strong>Address:</strong> 31 A Iñigo Street, Barangay 18-B, Davao City, 8000</span>
                             </div>
                             <div class="flex items-center">
                                 <i class="fas fa-globe text-[var(--primary)] mr-3"></i>

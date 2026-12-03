@@ -41,9 +41,6 @@ Route::get('/register', [AuthController::class, 'showRegister'])->name('register
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Guest can book without login
-Route::post('/guest-book', [CustomerBookingController::class, 'store'])->name('guest.book');
-
 // Notification Routes
 Route::middleware(['auth'])->group(function () {
     // Notification routes
@@ -91,21 +88,27 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/home', function () {
         /** @var \App\Models\User|null $user */
         $user = Auth::user();
-        if ($user && ($user->isAdmin() || $user->isStaff())) {
+        if ($user && $user->isAdmin()) {
             return redirect()->route('dashboard.index');
+        }
+        if ($user && $user->isStaff()) {
+            return redirect()->route('staff.dashboard');
+        }
+        if ($user && $user->isCustomer()) {
+            return redirect()->route('customer.dashboard');
         }
         return view('landing');
     })->name('home');
 
-    // Messaging routes (accessible by all authenticated users)
+    // Messaging routes (accessible by all authenticated users; static paths before /{user})
     Route::prefix('messages')->name('messages.')->group(function () {
         Route::get('/', [MessageController::class, 'index'])->name('index');
-        Route::get('/{user}', [MessageController::class, 'getConversation'])->name('conversation');
-        Route::post('/{user}/send', [MessageController::class, 'sendMessage'])->name('send');
         Route::get('/unread-count', [MessageController::class, 'getUnreadCount'])->name('unreadCount');
         Route::post('/mark-all-read', [MessageController::class, 'markAllAsRead'])->name('markAllRead');
         Route::get('/notifications', [MessageController::class, 'getNotifications'])->name('notifications');
         Route::get('/refresh/{user}', [MessageController::class, 'refreshConversation'])->name('refresh');
+        Route::get('/{user}', [MessageController::class, 'getConversation'])->name('conversation');
+        Route::post('/{user}/send', [MessageController::class, 'sendMessage'])->name('send');
     });
 
     // Staff-specific routes
@@ -115,7 +118,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/appointments/{appointment}', [StaffController::class, 'showAppointment'])->name('appointments.show');
         Route::post('/appointments/{appointment}/status', [AppointmentController::class, 'updateStatus'])->name('appointments.status');
         Route::get('/commission', [StaffController::class, 'commissionReport'])->name('commission');
-        Route::post('/service-report', [StaffController::class, 'submitServiceReport'])->name('service-report');
         Route::get('/statistics', [StaffController::class, 'getStatistics'])->name('statistics');
         
         // Weekly Schedule routes
@@ -133,6 +135,10 @@ Route::middleware(['auth'])->group(function () {
 
     // Admin-only routes
     Route::middleware(['role:admin'])->prefix('dashboard')->name('dashboard.')->group(function () {
+        Route::get('/', [DashboardController::class, 'index'])->name('index');
+        Route::post('/filter', [DashboardController::class, 'filter'])->name('filter');
+
+        // User & Staff Management
         Route::get('/users', [UserManagementController::class, 'index'])->name('users.index');
         Route::get('/users/{user}', [UserManagementController::class, 'show'])->name('users.show');
         Route::post('/users', [UserManagementController::class, 'store'])->name('users.store');
@@ -140,23 +146,16 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('/users/{user}/role', [UserManagementController::class, 'updateRole'])->name('users.role');
         Route::patch('/users/{user}/toggle-active', [UserManagementController::class, 'toggleActive'])->name('users.toggle');
         Route::delete('/users/{user}', [UserManagementController::class, 'destroy'])->name('users.destroy');
-    });
 
-    // Routes accessible by both admin and staff
-    Route::middleware(['role:admin,staff'])->prefix('dashboard')->name('dashboard.')->group(function () {
-        Route::get('/', [DashboardController::class, 'index'])->name('index');
-
-        // Appointments
-        // Define specific routes BEFORE resource routes to avoid conflicts
+        // Appointments (specific routes BEFORE resource routes)
         Route::post('appointments/{appointment}/status', [AppointmentController::class, 'updateStatus'])->name('appointments.status');
         Route::get('appointments/{appointment}/cancel', [AppointmentController::class, 'showCancelForm'])->name('appointments.cancel.form');
         Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])->name('appointments.cancel');
         Route::post('appointments/check-availability', [AppointmentController::class, 'checkAvailability'])->name('appointments.checkAvailability');
-        // Resource route must come after specific routes
         Route::resource('appointments', AppointmentController::class)->except(['destroy']);
 
-        // Services
-        Route::resource('services', ServiceController::class);
+        // Services (create/edit/delete handled via modals on index)
+        Route::resource('services', ServiceController::class)->only(['index', 'store', 'update', 'destroy']);
 
         // Payments
         Route::get('payments', [PaymentController::class, 'index'])->name('payments.index');
@@ -177,41 +176,34 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/financial', [ReportsController::class, 'financial'])->name('financial');
         });
 
-        // Commissions (Admin only)
-        Route::middleware(['role:admin'])->prefix('commissions')->name('commissions.')->group(function () {
+        // Commissions
+        Route::prefix('commissions')->name('commissions.')->group(function () {
             Route::get('/', [CommissionController::class, 'index'])->name('index');
-            // Specific routes must come before parameterized routes
             Route::get('/settings', [CommissionController::class, 'showSettings'])->name('settings');
             Route::post('/settings', [CommissionController::class, 'updateSettings'])->name('settings.update');
             Route::get('/report', [CommissionController::class, 'showReportForm'])->name('report');
             Route::post('/report/generate', [CommissionController::class, 'generateReport'])->name('report.generate');
             Route::post('/bulk-pay', [CommissionController::class, 'payCommissions'])->name('bulk-pay');
-            // Parameterized routes come last
             Route::get('/{commission}', [CommissionController::class, 'show'])->name('show');
             Route::post('/{commission}/pay', [CommissionController::class, 'paySingle'])->name('pay');
         });
 
-        // Salon Settings (Admin only)
-        Route::middleware(['role:admin'])->prefix('settings')->name('settings.')->group(function () {
+        // Salon Settings
+        Route::prefix('settings')->name('settings.')->group(function () {
             Route::get('/', [SettingsController::class, 'index'])->name('index');
             Route::post('/', [SettingsController::class, 'update'])->name('update');
         });
 
-        Route::get('/services', [ServiceController::class, 'index'])->name('services.index');
+        // Inventory item creation (Admin only)
+        Route::post('/inventory/items', [InventoryController::class, 'storeItem'])->name('inventory.items.store');
+    });
+
+    // Shared operational inventory stock updates (layout-isolated per role)
+    Route::middleware(['role:admin,staff'])->prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/inventory', [InventoryController::class, 'index'])->name('inventory.index');
         Route::get('/inventory/daily-update', [InventoryController::class, 'dailyUpdate'])->name('inventory.daily-update');
         Route::post('/inventory/daily-update-save', [InventoryController::class, 'saveDailyUpdates'])->name('inventory.daily-update.save');
         Route::get('/inventory/items/{item}', [InventoryController::class, 'getItem'])->name('inventory.items.show');
-        Route::post('/inventory/items', [InventoryController::class, 'storeItem'])->name('inventory.items.store');
         Route::post('/inventory/items/{item}/update-stock', [InventoryController::class, 'updateStock'])->name('inventory.items.update-stock');
     });
-
-    // AJAX route for dashboard filtering (accessible to admin & staff)
-    Route::post('/dashboard/filter', [DashboardController::class, 'filter'])->name('dashboard.filter');
 });
-
-// Legacy routes (kept for backward compatibility or external links)
-Route::get('/appointments/create', [AppointmentController::class, 'create'])->name('dashboard.appointments.create');
-Route::post('/appointments', [AppointmentController::class, 'store'])->name('dashboard.appointments.store');
-Route::get('/staff', [StaffController::class, 'index'])->name('dashboard.staff.index');
-Route::get('/reports/financial', [ReportsController::class, 'financial'])->name('dashboard.reports.financial');

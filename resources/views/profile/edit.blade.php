@@ -1,4 +1,4 @@
-@extends(request()->routeIs('staff.*') ? 'layouts.staff' : 'layouts.dashboard')
+@extends(auth()->user()->isStaff() ? 'layouts.staff' : 'layouts.dashboard')
 
 @section('title', 'Profile - Belleza Rosa')
 
