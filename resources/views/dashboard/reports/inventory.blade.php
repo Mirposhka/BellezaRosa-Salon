@@ -1,20 +1,20 @@
 @extends('layouts.dashboard')
 
 @section('content')
-<div class="container-fluid">
+<div class="space-y-6">
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-3xl font-bold text-gray-800">Inventory Reports</h1>
-            <p class="text-gray-600">Monitor stock levels, usage, and updates</p>
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Inventory Reports</h1>
+            <p class="text-sm text-slate-500 mt-1">Monitor stock levels, usage, and updates</p>
         </div>
-        <div class="flex items-center space-x-4">
-            <button onclick="downloadReport()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center">
+        <div class="flex items-center gap-3">
+            <button onclick="downloadReport()" class="bg-[#1E1B4B] hover:bg-[#312E81] text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm inline-flex items-center transition">
                 <i class="fas fa-download mr-2"></i> Download Report
             </button>
-            <button onclick="location.href='{{ route('dashboard.reports.index') }}'" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-4 py-2 rounded-lg">
+            <a href="{{ route('dashboard.reports.index') }}" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center transition">
                 <i class="fas fa-arrow-left mr-2"></i> Back
-            </button>
+            </a>
         </div>
     </div>
 
@@ -175,10 +175,8 @@
             <div class="space-y-3">
                 @php
                     $items = $data['items'] ?? collect();
-                    $healthyItems = $items->where('current_stock', '>', DB::raw('minimum_stock * 1.5'))->count();
-                    $warningItems = $items->where('current_stock', '>', DB::raw('minimum_stock'))
-                                          ->where('current_stock', '<=', DB::raw('minimum_stock * 1.5'))
-                                          ->count();
+                    $healthyItems = $items->filter(fn ($i) => $i->current_stock > $i->minimum_stock * 1.5)->count();
+                    $warningItems = $items->filter(fn ($i) => $i->current_stock > $i->minimum_stock && $i->current_stock <= $i->minimum_stock * 1.5)->count();
                     $criticalItems = $data['low_stock_count'] ?? 0;
                     $totalItems = $items->count();
                 @endphp
@@ -320,23 +318,7 @@ function loadReport() {
         return;
     }
     
-    // Show loading
-    const loading = document.createElement('div');
-    loading.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
-    loading.innerHTML = '<div class="bg-white p-6 rounded-lg shadow-xl"><i class="fas fa-spinner fa-spin text-2xl text-purple-600"></i></div>';
-    document.body.appendChild(loading);
-    
-    // Load data via AJAX
-    fetch(`{{ route('dashboard.reports.inventory') }}?start_date=${startDate}&end_date=${endDate}`)
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                location.reload();
-            }
-        })
-        .finally(() => {
-            document.body.removeChild(loading);
-        });
+    window.location.href = `{{ route('dashboard.reports.inventory') }}?start_date=${encodeURIComponent(startDate)}&end_date=${encodeURIComponent(endDate)}`;
 }
 
 function downloadReport() {

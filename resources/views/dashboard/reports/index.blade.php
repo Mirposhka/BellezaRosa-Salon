@@ -1,11 +1,14 @@
 @extends('layouts.dashboard')
 
 @section('content')
-<div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-6">
-        <h1 class="text-3xl font-bold text-gray-800">Reports Dashboard</h1>
-        <div class="text-sm text-gray-600">
-            <i class="fas fa-calendar-alt mr-2"></i>
+<div class="space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Reports Dashboard</h1>
+            <p class="text-sm text-slate-500 mt-1">Track salon performance, appointments, revenue, and stock.</p>
+        </div>
+        <div class="inline-flex items-center px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-600 shadow-sm">
+            <i class="fas fa-calendar-alt mr-2 text-[#C89B6E]"></i>
             {{ now()->format('F j, Y') }}
         </div>
     </div>

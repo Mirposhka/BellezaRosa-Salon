@@ -107,7 +107,16 @@
                                 @if (auth()->user()->isAdmin())
                                     <div class="flex space-x-2 pt-4 border-t border-gray-200">
                                         <button type="button"
-                                            onclick="openEditServiceModal({{ $service->id }}, '{{ addslashes($service->name) }}', {{ $service->category_id }}, {{ $service->duration_minutes }}, {{ $service->price_regular }}, {{ $service->price_premium ?? 'null' }}, {{ json_encode($service->description ?? '') }}, {{ $service->is_premium ? 'true' : 'false' }}, {{ $service->is_active ? 'true' : 'false' }})"
+                                            onclick="openEditServiceFromButton(this)"
+                                            data-id="{{ $service->id }}"
+                                            data-name="{{ $service->name }}"
+                                            data-category-id="{{ $service->category_id }}"
+                                            data-duration="{{ $service->duration_minutes }}"
+                                            data-price-regular="{{ $service->price_regular }}"
+                                            data-price-premium="{{ $service->price_premium ?? '' }}"
+                                            data-description="{{ $service->description ?? '' }}"
+                                            data-is-premium="{{ $service->is_premium ? '1' : '0' }}"
+                                            data-is-active="{{ $service->is_active ? '1' : '0' }}"
                                             class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg transition text-sm font-semibold">
                                             <i class="fas fa-edit mr-1"></i> Edit
                                         </button>
@@ -421,18 +430,33 @@
             document.getElementById('editServiceModal').classList.remove('hidden');
         }
 
+        function openEditServiceFromButton(btn) {
+            const d = btn.dataset;
+            openEditServiceModal(
+                Number(d.id),
+                d.name,
+                Number(d.categoryId),
+                Number(d.duration),
+                Number(d.priceRegular),
+                d.pricePremium !== '' ? Number(d.pricePremium) : null,
+                d.description || '',
+                d.isPremium === '1',
+                d.isActive === '1'
+            );
+        }
+
         function closeModal(modalId) {
             document.getElementById(modalId).classList.add('hidden');
         }
 
-        // Close modal when clicking outside
-        window.onclick = function(event) {
-            if (event.target.classList.contains('fixed')) {
+        // Close only actual modal backdrops when clicking outside
+        window.addEventListener('click', function(event) {
+            if (event.target.matches('#addServiceModal, #editServiceModal, #deleteServiceModal')) {
                 event.target.classList.add('hidden');
             }
-        }
+        });
 
-        // Handle form submission with toast notification
+        // Handle form submission with JSON error feedback
         document.addEventListener('DOMContentLoaded', function() {
             const editForm = document.getElementById('editServiceForm');
             if (editForm) {
@@ -444,16 +468,20 @@
                             method: 'POST',
                             body: formData,
                             headers: {
+                                'Accept': 'application/json',
+                                'X-Requested-With': 'XMLHttpRequest',
                                 'X-CSRF-TOKEN': '{{ csrf_token() }}',
                                 'X-HTTP-Method-Override': 'PUT'
                             }
                         })
-                        .then(response => {
+                        .then(async response => {
                             if (response.ok) {
                                 window.location.reload();
-                            } else {
-                                throw new Error('Failed to update service');
+                                return;
                             }
+                            const data = await response.json().catch(() => ({}));
+                            const firstErr = data.errors ? Object.values(data.errors).flat()[0] : (data.message || 'Failed to update service.');
+                            alert(firstErr);
                         })
                         .catch(error => {
                             console.error('Error:', error);

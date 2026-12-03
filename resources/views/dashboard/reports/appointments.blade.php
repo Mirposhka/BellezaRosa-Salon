@@ -1,18 +1,18 @@
 @extends('layouts.dashboard')
 
 @section('content')
-<div class="container-fluid">
+<div class="space-y-6">
     <!-- Header -->
-    <div class="d-flex justify-content-between align-items-center mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-            <h1 class="text-3xl font-bold text-gray-800">Appointment Reports</h1>
-            <p class="text-gray-600">Analyze appointment data with date range filters</p>
+            <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Appointment Reports</h1>
+            <p class="text-sm text-slate-500 mt-1">Analyze appointment data with date range filters</p>
         </div>
-        <div class="flex items-center space-x-4">
-            <button onclick="downloadReport()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center">
+        <div class="flex items-center gap-3">
+            <button onclick="downloadReport()" class="bg-[#1E1B4B] hover:bg-[#312E81] text-white px-4 py-2.5 rounded-xl text-sm font-semibold shadow-sm inline-flex items-center transition">
                 <i class="fas fa-download mr-2"></i> Download Report
             </button>
-            <a href="{{ route('dashboard.reports.index') }}" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-4 py-2 rounded-lg inline-flex items-center">
+            <a href="{{ route('dashboard.reports.index') }}" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2.5 rounded-xl text-sm font-semibold inline-flex items-center transition">
                 <i class="fas fa-arrow-left mr-2"></i> Back
             </a>
         </div>

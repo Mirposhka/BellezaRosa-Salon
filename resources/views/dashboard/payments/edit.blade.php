@@ -115,19 +115,10 @@
             const newStatus = statusSelect.value;
             const oldStatus = statusSelect.dataset.oldValue;
 
-            if (newStatus === oldStatus) {
-                Swal.fire({
-                    title: 'No Change',
-                    text: 'Please select a different status.',
-                    icon: 'info',
-                    confirmButtonColor: '#3b82f6'
-                });
-                return false;
-            }
+            // Allow editing method, amount, reference, or notes even when status is unchanged
 
-            // Check if reason is required
-            const reasonDiv = document.getElementById('cancellationReasonDivEdit');
-            if (reasonDiv && !reasonDiv.classList.contains('hidden')) {
+            // Check if reason is required for failed/refunded status
+            if (newStatus === 'failed' || newStatus === 'refunded') {
                 const reasonInput = form.querySelector('textarea[name="cancellation_reason"]');
                 if (!reasonInput.value.trim()) {
                     Swal.fire({
