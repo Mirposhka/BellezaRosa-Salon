@@ -72,7 +72,7 @@
     // Appointment state checks
     $isUpcoming = in_array($appointment->status, ['scheduled', 'confirmed']);
     $canCancel = in_array($appointment->status, ['scheduled', 'confirmed']) && $appointmentDate->isFuture();
-    $canReschedule = in_array($appointment->status, ['scheduled', 'confirmed']) && $appointmentDate->diffInHours(now()) > 24;
+    $canReschedule = in_array($appointment->status, ['scheduled', 'confirmed']) && now()->diffInHours($appointmentDate, false) > 24;
     $isToday = $appointmentDate->isToday();
     $isPast = $appointmentDate->isPast();
     

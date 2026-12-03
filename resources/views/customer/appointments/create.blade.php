@@ -1,37 +1,37 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="min-h-screen bg-gradient-to-br from-blue-50 via-white to-[var(--gold-light)] py-4">
+<div class="min-h-screen bg-[#F7F7F5] py-6">
     <!-- Back Navigation -->
-    <div class="max-w-6xl mx-auto px-4 mb-4">
-        <a href="{{ route('customer.appointments.index') }}" 
-           class="inline-flex items-center text-gray-600 hover:text-gray-900 transition-colors text-sm">
+    <div class="max-w-6xl mx-auto px-4 mb-4 flex items-center gap-5">
+        <a href="{{ route('landing') }}" 
+           class="inline-flex items-center text-zinc-600 hover:text-zinc-900 transition-colors text-sm font-medium">
             <i class="fas fa-arrow-left mr-2"></i>
-            Back to Appointments
+            Back to Home
+        </a>
+        <span class="text-zinc-300">|</span>
+        <a href="{{ route('customer.appointments.index') }}" 
+           class="inline-flex items-center text-zinc-600 hover:text-zinc-900 transition-colors text-sm">
+            My Appointments
         </a>
     </div>
 
     <!-- Compact Booking Form -->
     <div class="max-w-6xl mx-auto px-4">
-        <form action="{{ route('customer.appointments.store') }}" method="POST" id="appointmentForm" class="bg-white rounded-2xl shadow-xl border border-gray-100">
+        <form action="{{ route('customer.appointments.store') }}" method="POST" id="appointmentForm" class="bg-white rounded-xl border border-zinc-200">
             @csrf
             <input type="hidden" name="customer_id" value="{{ auth()->user()->customer->id }}">
             
             <!-- Header -->
-            <div class="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-t-2xl">
+            <div class="px-6 py-4 border-b border-zinc-200 bg-white rounded-t-xl">
                 <div class="flex items-center justify-between">
-                    <div class="flex items-center">
-                        <div class="w-10 h-10 bg-gradient-to-br from-[var(--primary)] to-[var(--primary-dark)] rounded-xl flex items-center justify-center mr-3">
-                            <i class="fas fa-calendar-plus text-white"></i>
-                        </div>
-                        <div>
-                            <h1 class="text-xl font-bold text-gray-900">Book Appointment</h1>
-                            <p class="text-sm text-gray-600">Select service, staff, date and time</p>
-                        </div>
+                    <div>
+                        <h1 class="text-lg font-semibold text-zinc-900">Book Appointment</h1>
+                        <p class="text-sm text-zinc-500">Select service, staff, date and time</p>
                     </div>
                     <div id="price-display" class="text-right">
-                        <p class="text-sm text-gray-500">Total</p>
-                        <p id="price-summary" class="text-2xl font-bold text-[var(--gold)]">₱0.00</p>
+                        <p class="text-xs text-zinc-500">Total</p>
+                        <p id="price-summary" class="text-2xl font-semibold text-zinc-900 tabular-nums">₱0.00</p>
                     </div>
                 </div>
             </div>
@@ -311,11 +311,11 @@
                     <div id="available-times-grid" class="grid grid-cols-6 gap-2 max-h-32 overflow-y-auto">
                         <!-- Time slots dynamically inserted here -->
                     </div>
-                    <p id="no-times-message" class="mt-2 text-xs text-red-600 hidden">
-                        <i class="fas fa-exclamation-circle mr-1"></i>
-                        No available time slots for this date.
-                    </p>
                 </div>
+                <p id="no-times-message" class="mb-4 text-xs text-red-600 hidden">
+                    <i class="fas fa-exclamation-circle mr-1"></i>
+                    No available time slots for this date.
+                </p>
 
                 <!-- Hidden time fields -->
                 <input type="hidden" name="appointment_time" id="appointment_time" value="">
@@ -710,7 +710,10 @@ document.addEventListener('DOMContentLoaded', function() {
         let baseDuration = 0;
         
         if (isPrefilled) {
-            basePrice = parseFloat(servicePricePremium || servicePrice || 0);
+            const selectedServiceLevel = document.querySelector('input[name="service_level"]:checked')?.value || 'regular';
+            basePrice = selectedServiceLevel === 'premium'
+                ? parseFloat(servicePricePremium || servicePrice || 0)
+                : parseFloat(servicePrice || 0);
             baseDuration = parseInt(serviceDuration) || 0;
             
             // Update duration display
@@ -896,6 +899,10 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('input[name="service_level"]').forEach(radio => {
         radio.addEventListener('change', updatePrefilledSummary);
     });
+
+    // Expose functions referenced by inline onchange attributes
+    window.updatePrefilledSummary = updatePrefilledSummary;
+    window.updateSummary = updateSummary;
 
     // Initialize prefilled summary if applicable
     if (isPrefilled) {

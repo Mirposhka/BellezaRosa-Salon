@@ -76,7 +76,7 @@
 
     <!-- Cancellation Form -->
     <div class="bg-white rounded-2xl shadow-lg border border-gray-100 p-6">
-        <form action="{{ route('customer.appointments.cancel', $appointment) }}" method="POST">
+        <form id="cancelAppointmentForm" action="{{ route('customer.appointments.cancel', $appointment) }}" method="POST">
             @csrf
             
             <div class="space-y-6">
@@ -183,7 +183,7 @@
         <div class="absolute right-0 top-0 w-32 h-32 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
         <div class="relative z-10 text-center">
             <h3 class="text-xl font-bold mb-2">Need to Reschedule Instead?</h3>
-            <p class="text-[var(--primary-light)] mb-4">If you'd like to book for a different time, we're here to help!</p>
+            <p class="text-white/90 mb-4">If you'd like to book for a different time, we're here to help!</p>
             <a href="{{ route('customer.appointments.create') }}?service_id={{ $appointment->service_id }}&staff_id={{ $appointment->staff_id }}" 
                class="inline-flex items-center px-6 py-3 bg-white text-[var(--primary)] rounded-xl font-semibold hover:bg-[var(--primary-light)] transition-colors shadow-lg">
                 <i class="fas fa-calendar-plus mr-2"></i>
@@ -226,16 +226,18 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
     
-    // Prevent form submission if reason is too short
-    const form = document.querySelector('form');
-    form.addEventListener('submit', function(e) {
-        const reason = textarea.value.trim();
-        if (reason.length < 10) {
-            e.preventDefault();
-            alert('Please provide a more detailed reason for cancellation (at least 10 characters).');
-            textarea.focus();
-        }
-    });
+    // Prevent form submission if reason is too short (target cancel form specifically, not header forms)
+    const form = document.getElementById('cancelAppointmentForm');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const reason = textarea.value.trim();
+            if (reason.length < 10) {
+                e.preventDefault();
+                alert('Please provide a more detailed reason for cancellation (at least 10 characters).');
+                textarea.focus();
+            }
+        });
+    }
 });
 </script>
 @endpush

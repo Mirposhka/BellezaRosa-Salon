@@ -267,10 +267,11 @@
             });
         });
         
-        // Check URL hash on page load
-        const hash = window.location.hash.replace('#', '');
-        if (hash) {
-            const tab = document.querySelector(`[data-tabs-target="#${hash}"]`);
+        // Check URL ?tab= query param or hash on page load
+        const queryTab = new URLSearchParams(window.location.search).get('tab');
+        const initialTab = queryTab || window.location.hash.replace('#', '');
+        if (initialTab) {
+            const tab = document.querySelector(`[data-tabs-target="#${initialTab}"]`);
             if (tab) tab.click();
         }
     });
