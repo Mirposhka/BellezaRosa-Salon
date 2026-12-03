@@ -5,19 +5,19 @@
 @section('content')
     <div class="min-h-screen bg-gray-50 py-8">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+            <div class="bg-white rounded-xl border border-zinc-200 overflow-hidden">
                 <!-- Header -->
-                <div class="bg-gradient-to-r from-blue-900 to-blue-700 px-6 py-4">
+                <div class="border-b border-zinc-200 bg-white px-5 py-3.5">
                     <div class="flex items-center justify-between">
-                        <h2 class="text-2xl font-bold text-white">Messages</h2>
-                        <div class="flex items-center space-x-4">
+                        <h2 class="text-base font-semibold text-zinc-900">Messages</h2>
+                        <div class="flex items-center space-x-3">
                             <button onclick="markAllAsRead()"
-                                class="text-white hover:bg-white hover:bg-opacity-20 px-3 py-1 rounded-lg transition">
-                                <i class="fas fa-check-double mr-1"></i> Mark All as Read
+                                class="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50 transition-colors">
+                                Mark all read
                             </button>
                             <a href="{{ route('home') }}"
-                                class="text-white hover:bg-white hover:bg-opacity-20 px-3 py-1 rounded-lg transition">
-                                <i class="fas fa-home mr-1"></i> Home
+                                class="text-xs font-medium text-zinc-600 hover:text-zinc-900 px-3 py-1.5 rounded-lg hover:bg-zinc-100 transition-colors">
+                                Back
                             </a>
                         </div>
                     </div>
@@ -88,24 +88,6 @@
         </div>
     </div>
 
-    <!-- Chat Modal for Mobile/Quick Chat -->
-    <div id="chatModal" class="fixed inset-0 bg-black bg-opacity-60 z-50 flex items-center justify-center p-4 hidden">
-        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-screen overflow-y-auto">
-            <div class="bg-gradient-to-r from-blue-900 to-blue-700 text-white p-6 rounded-t-2xl">
-                <div class="flex justify-between items-center">
-                    <h2 class="text-2xl font-bold">Quick Chat</h2>
-                    <button onclick="closeChatModal()"
-                        class="text-white hover:bg-white hover:bg-opacity-20 rounded-full p-2">
-                        <i class="fas fa-times text-2xl"></i>
-                    </button>
-                </div>
-            </div>
-            <div class="p-6" id="chatModalContent">
-                <!-- Content will be loaded via AJAX -->
-            </div>
-        </div>
-    </div>
-
     <script>
         // Mark all as read
         function markAllAsRead() {
@@ -127,20 +109,6 @@
                 });
         }
 
-        // Open chat modal
-        function openChatModal(userId) {
-            fetch(`/messages/quick-chat/${userId}`)
-                .then(response => response.text())
-                .then(html => {
-                    document.getElementById('chatModalContent').innerHTML = html;
-                    document.getElementById('chatModal').classList.remove('hidden');
-                });
-        }
-
-        function closeChatModal() {
-            document.getElementById('chatModal').classList.add('hidden');
-        }
-
         // Auto-refresh unread count every 30 seconds
         setInterval(() => {
             fetch('{{ route('messages.unreadCount') }}')
@@ -151,9 +119,9 @@
         }, 30000);
 
         function updateNotificationBadge(messages, notifications) {
-            const badge = document.querySelector('.notification-badge');
+            const badge = document.getElementById('notificationBadge');
             if (badge) {
-                const total = messages + notifications;
+                const total = (messages || 0) + (notifications || 0);
                 if (total > 0) {
                     badge.textContent = total > 9 ? '9+' : total;
                     badge.classList.remove('hidden');

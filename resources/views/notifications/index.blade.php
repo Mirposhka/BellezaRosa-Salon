@@ -22,8 +22,8 @@
         <div class="divide-y divide-gray-200">
             @if($notifications->count() > 0)
                 @foreach($notifications as $notification)
-                    <div class="p-4 hover:bg-gray-50 transition-colors duration-150 {{ $notification->unread() ? 'bg-blue-50' : '' }}">
-                        <a href="{{ $notification->data['url'] ?? '#' }}" 
+                    <div class="notification-row p-4 hover:bg-gray-50 transition-colors duration-150 {{ $notification->unread() ? 'bg-blue-50' : '' }}">
+                        <a href="{{ $notification->data['url'] ?? $notification->data['action_url'] ?? '#' }}" 
                            class="block"
                            onclick="markAsRead(event, '{{ $notification->id }}')">
                             <div class="flex items-start">
@@ -65,25 +65,24 @@
 <script>
     function markAsRead(event, notificationId) {
         event.preventDefault();
-        
-        // Mark as read via AJAX
+        const link = event.currentTarget || event.target.closest('a');
+        const targetHref = link ? link.getAttribute('href') : null;
+        const notificationItem = link ? link.closest('.notification-row') : null;
+
         fetch(`/notifications/${notificationId}/read`, {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                 'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ _method: 'POST' })
+            body: JSON.stringify({})
         })
         .then(response => response.json())
         .then(data => {
             if (data.success) {
-                // Update the notification badge count
                 updateNotificationBadge(data.unread_count);
-                
-                // Remove unread styling
-                const notificationItem = event.target.closest('.hover\:bg-blue-50');
                 if (notificationItem) {
                     notificationItem.classList.remove('bg-blue-50');
                     const textElement = notificationItem.querySelector('.font-medium');
@@ -92,10 +91,8 @@
                         textElement.classList.add('text-gray-700');
                     }
                 }
-                
-                // If this was a link, navigate to it after marking as read
-                if (event.target.href && event.target.href !== '#') {
-                    window.location.href = event.target.href;
+                if (targetHref && targetHref !== '#') {
+                    window.location.href = targetHref;
                 }
             }
         })
