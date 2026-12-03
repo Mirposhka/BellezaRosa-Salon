@@ -718,11 +718,11 @@
             document.getElementById(modalId).classList.add('hidden');
         }
 
-        // Close modal when clicking outside
-        window.onclick = function(event) {
-            if (event.target.classList.contains('fixed')) {
+        // Close only modal backdrops when clicking outside
+        window.addEventListener('click', function(event) {
+            if (event.target.matches('#bookingModal, #statusModal')) {
                 event.target.classList.add('hidden');
             }
-        }
+        });
     </script>
 @endsection

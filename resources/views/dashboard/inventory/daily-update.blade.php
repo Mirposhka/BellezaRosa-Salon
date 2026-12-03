@@ -232,9 +232,10 @@
                 const row = document.getElementById(`row-${pendingRemoveItemId}`);
                 const itemName = row.querySelector('.font-medium').textContent;
 
-                // Add to removed items array
-                if (!removedItems.includes(pendingRemoveItemId)) {
-                    removedItems.push(pendingRemoveItemId);
+                // Add to removed items array (normalize to string IDs)
+                const normalizedId = String(pendingRemoveItemId);
+                if (!removedItems.includes(normalizedId)) {
+                    removedItems.push(normalizedId);
                 }
 
                 // Update hidden input
@@ -300,57 +301,10 @@
             }
         }
 
-        // Remove item from update list
-        function removeItemFromUpdate(itemId) {
-            const row = document.getElementById(`row-${itemId}`);
-            if (!row) return;
-
-            // Get item info before removing
-            const itemName = row.querySelector('.font-medium').textContent;
-            const itemUnit = row.querySelector('.text-sm').textContent;
-            const currentStock = row.querySelector('.text-xl').textContent;
-
-            // Add to removed items array
-            if (!removedItems.includes(itemId)) {
-                removedItems.push(itemId);
-            }
-
-            // Update hidden input
-            document.getElementById('removedItems').value = removedItems.join(',');
-
-            // Move to removed items section
-            row.remove();
-
-            // Show removed items section
-            const removedSection = document.getElementById('removedItemsSection');
-            removedSection.classList.remove('hidden');
-
-            // Add to removed items list
-            const removedList = document.getElementById('removedItemsList');
-            const removedItemDiv = document.createElement('div');
-            removedItemDiv.className = 'flex items-center justify-between p-2 bg-gray-50 rounded-lg';
-            removedItemDiv.id = `removed-${itemId}`;
-            removedItemDiv.innerHTML = `
-        <div>
-            <span class="font-medium text-gray-700">${itemName}</span>
-            <span class="text-sm text-gray-500 ml-2">(${itemUnit})</span>
-            <div class="text-xs text-gray-500">Current: ${currentStock} in stock</div>
-        </div>
-        <button type="button" 
-                onclick="restoreItem(${itemId})"
-                class="text-green-600 hover:text-green-800 hover:bg-green-50 p-1 rounded">
-            <i class="fas fa-undo-alt"></i> Restore
-        </button>
-    `;
-            removedList.appendChild(removedItemDiv);
-
-            showToast(`"${itemName}" removed from update list`, 'warning');
-        }
-
-        // Restore a single item
+        // Restore a single item (removed duplicate removeItemFromUpdate override above)
         function restoreItem(itemId) {
-            // Remove from removed items array
-            removedItems = removedItems.filter(id => id !== itemId);
+            const normalizedId = String(itemId);
+            removedItems = removedItems.filter(id => String(id) !== normalizedId);
             document.getElementById('removedItems').value = removedItems.join(',');
 
             // Remove from removed items list

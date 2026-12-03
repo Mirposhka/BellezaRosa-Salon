@@ -100,12 +100,14 @@
             monthField.classList.add('hidden');
             staffField.classList.add('hidden');
             
-            // Remove required attribute from month when hidden
+            // Remove required and disable month when hidden so empty "" isn't submitted
             monthSelect.removeAttribute('required');
-            
+            monthSelect.disabled = true;
+
             // Show relevant fields based on report type
             if (reportType === 'monthly') {
                 monthField.classList.remove('hidden');
+                monthSelect.disabled = false;
                 monthSelect.setAttribute('required', 'required');
             } else if (reportType === 'staff') {
                 staffField.classList.remove('hidden');
