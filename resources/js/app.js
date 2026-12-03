@@ -1,6 +1,7 @@
 import './bootstrap';
 import './dropdowns';
 import './notifications';
+import './password-toggle';
 
 import Alpine from 'alpinejs';
 

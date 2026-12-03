@@ -30,7 +30,7 @@ return new class extends Migration {
             $table->integer('new_stock');
             $table->text('remark'); // Required description
             $table->foreignId('updated_by')->constrained('users')->onDelete('cascade');
-            $table->date('update_date')->default(now()->toDateString());
+            $table->date('update_date')->nullable();
             $table->timestamps();
             
             $table->index('update_date');
