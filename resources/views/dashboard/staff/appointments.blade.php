@@ -144,7 +144,25 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     <div class="flex items-center space-x-2">
-                                        @if(in_array($appointment->status, ['scheduled', 'confirmed']))
+                                        <a href="{{ route('staff.appointments.show', $appointment) }}"
+                                           class="text-blue-600 hover:text-blue-900"
+                                           title="View Details">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        @if($appointment->status === 'scheduled')
+                                            <form action="{{ route('staff.appointments.status', $appointment) }}"
+                                                  method="POST"
+                                                  class="inline">
+                                                @csrf
+                                                <input type="hidden" name="status" value="confirmed">
+                                                <button type="submit"
+                                                        class="text-indigo-600 hover:text-indigo-900"
+                                                        title="Confirm Appointment">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                            </form>
+                                        @endif
+                                        @if($appointment->status === 'confirmed')
                                             <form action="{{ route('staff.appointments.status', $appointment) }}"
                                                   method="POST"
                                                   class="inline"

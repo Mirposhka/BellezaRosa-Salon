@@ -43,7 +43,7 @@
         <div class="bg-white p-6 rounded-xl shadow">
             <div class="text-gray-500 text-sm font-medium">This Month</div>
             <div class="text-2xl font-bold text-gray-900">₱{{ number_format($monthlyCommissions, 2) }}</div>
-            <div class="text-sm text-gray-500">{{ date('F Y') }}</div>
+            <div class="text-sm text-gray-500">{{ date('F Y', mktime(0, 0, 0, (int) $month, 1, (int) $year)) }}</div>
         </div>
         <div class="bg-white p-6 rounded-xl shadow">
             <div class="text-gray-500 text-sm font-medium">Pending Payout</div>
@@ -124,7 +124,7 @@
                             Total for {{ date('F Y', mktime(0, 0, 0, $month, 1, $year)) }}:
                         </td>
                         <td class="px-6 py-3 text-right text-sm font-semibold text-gray-900">
-                            ₱{{ number_format($commissions->sum('amount'), 2) }}
+                            ₱{{ number_format($monthlyCommissions, 2) }}
                         </td>
                         <td></td>
                     </tr>
@@ -153,7 +153,7 @@
                 <h3 class="text-sm font-medium text-blue-800">About Commissions</h3>
                 <div class="mt-2 text-sm text-blue-700">
                     <p>• Commissions are calculated as a percentage of the service amount.</p>
-                    <p>• Pending commissions will be paid out by the {{ date('jS', mktime(0, 0, 0, 0, 15)) }} of each month.</p>
+                    <p>• Pending commissions will be paid out by the {{ date('jS', mktime(0, 0, 0, 1, (int) ($paymentDay ?? 15))) }} of each month.</p>
                     <p>• For any discrepancies, please contact the salon manager.</p>
                 </div>
             </div>

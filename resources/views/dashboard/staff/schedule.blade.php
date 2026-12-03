@@ -11,7 +11,7 @@
                 <i class="fas fa-calendar-alt mr-3 text-blue-600"></i>
                 Weekly Schedule
             </h1>
-            <p class="text-gray-600 mt-1">Manage your available consultation hours</p>
+            <p class="text-gray-600 mt-1">Manage your available appointment hours</p>
         </div>
         <button onclick="openAddModal()" 
                 class="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-6 rounded-lg transition duration-200 flex items-center">
@@ -108,7 +108,7 @@
                 <div class="relative">
                     <input type="time" id="start_time" name="start_time" required
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                    <i class="fas fa-clock absolute right-3 top-3 text-gray-400"></i>
+                    <i class="fas fa-clock absolute right-3 top-3 text-gray-400 pointer-events-none"></i>
                 </div>
             </div>
 
@@ -118,7 +118,7 @@
                 <div class="relative">
                     <input type="time" id="end_time" name="end_time" required
                         class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                    <i class="fas fa-clock absolute right-3 top-3 text-gray-400"></i>
+                    <i class="fas fa-clock absolute right-3 top-3 text-gray-400 pointer-events-none"></i>
                 </div>
             </div>
 
