@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class UserManagementController extends Controller
 {
@@ -62,9 +63,17 @@ class UserManagementController extends Controller
             }
         }
 
-        $user->update([
-            'role' => $request->role
-        ]);
+        DB::transaction(function () use ($user, $request) {
+            $user->update(['role' => $request->role]);
+
+            // Ensure promoted staff has a Staff profile so CheckRole won't 403 them
+            if ($request->role === 'staff' && !$user->staff) {
+                $user->staff()->create([
+                    'specialty' => 'all',
+                    'color_code' => '#' . substr(md5((string) $user->id), 0, 6),
+                ]);
+            }
+        });
 
         return back()->with('success', 'User role updated successfully!');
     }
@@ -90,40 +99,35 @@ class UserManagementController extends Controller
             'password' => 'required|string|min:8|confirmed',
         ]);
 
-        // Create the user
-        $user = User::create([
-            'full_name' => $validated['full_name'],
-            'username' => $validated['username'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'] ?? null,
-            'gender' => $validated['gender'],
-            'role' => $validated['role'],
-            'password' => bcrypt($validated['password']),
-            'is_active' => true,
-        ]);
+        DB::transaction(function () use ($validated, $request) {
+            $user = User::create([
+                'full_name' => $validated['full_name'],
+                'username' => $validated['username'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'] ?? null,
+                'gender' => $validated['gender'],
+                'role' => $validated['role'],
+                'password' => bcrypt($validated['password']),
+                'is_active' => true,
+            ]);
 
-        // If the user is staff, create a staff record
-        if ($validated['role'] === 'staff') {
-            // Validate specialty to ensure it's one of the allowed enum values
-            $specialty = $request->input('specialty', 'all');
-            $allowedSpecialties = ['hair', 'nail', 'spa', 'hair_nail', 'hair_spa', 'nail_spa', 'all'];
-            if (!in_array($specialty, $allowedSpecialties)) {
-                $specialty = 'all'; // Default to 'all' if invalid
+            if ($validated['role'] === 'staff') {
+                $specialty = $request->input('specialty', 'all');
+                $allowedSpecialties = ['hair', 'nail', 'spa', 'hair_nail', 'hair_spa', 'nail_spa', 'all'];
+                if (!in_array($specialty, $allowedSpecialties)) {
+                    $specialty = 'all';
+                }
+
+                $colorCode = $request->input('color_code_display')
+                    ?: $request->input('color_code')
+                    ?: '#' . substr(md5((string) $user->id), 0, 6);
+
+                $user->staff()->create([
+                    'specialty' => $specialty,
+                    'color_code' => $colorCode,
+                ]);
             }
-
-            // Get color code from color_code_display or color_code input, or generate random
-            $colorCode = $request->input('color_code_display') 
-                ?: $request->input('color_code') 
-                ?: '#' . substr(md5(rand()), 0, 6);
-
-            $staffData = [
-                'specialty' => $specialty,
-                'color_code' => $colorCode,
-            ];
-            
-            // Create staff record with the provided or default values
-            $user->staff()->create($staffData);
-        }
+        });
 
         return redirect()->route('dashboard.users.index')
             ->with('success', 'User created successfully!');
